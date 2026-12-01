@@ -1,0 +1,104 @@
+# Render Blueprint: the API (web service) and its scheduled jobs (cron services).
+# - Build uses --include=dev: the web service sets NODE_ENV=production, which would otherwise skip the TypeScript compiler.
+# - NODE_VERSION "22": the API needs Node 22.19 or newer.
+# - Secrets are marked sync: false: Render asks for them when the blueprint is first applied. Nothing secret is stored here.
+# - Cron services are billed separately by Render. They can be left out of a first demo: the jobs can also be run from a laptop
+#   (npm run job:bills, job:reminders, job:gis) with the same environment variables.
+services:
+  - type: web
+    name: slirms-api
+    plan: free   # a free web service sleeps when idle and can miss payment webhooks: use a paid plan for real use
+    runtime: node
+    rootDir: api
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: SECRETS_KEY
+        sync: false
+      - key: CLIENT_URL
+        sync: false
+      - key: VERIFY_BASE_URL
+        sync: false
+      - key: PAYSTACK_SECRET
+        sync: false
+      - key: CLOUDINARY_URL
+        sync: false
+      - key: TERMII_KEY
+        sync: false
+      - key: TERMII_SENDER_ID
+        sync: false
+      - key: NODE_ENV
+        value: production
+      - key: TERMII_CHANNEL
+        value: generic
+      - key: NOTIFY_CHANNELS
+        value: sms
+  - type: cron
+    name: slirms-generate-bills
+    runtime: node
+    rootDir: api
+    schedule: "0 0 1 1 *"   # Jan 1, 00:00 UTC (01:00 WAT)
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: node dist/jobs/generateBills.js
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: TERMII_KEY
+        sync: false
+      - key: TERMII_SENDER_ID
+        sync: false
+      - key: CLIENT_URL
+        sync: false
+      - key: VERIFY_BASE_URL
+        sync: false
+  - type: cron
+    name: slirms-reminders
+    runtime: node
+    rootDir: api
+    schedule: "0 7 * * *"   # daily, 07:00 UTC (08:00 WAT)
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: node dist/jobs/sendReminders.js
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: TERMII_KEY
+        sync: false
+      - key: TERMII_SENDER_ID
+        sync: false
+      - key: CLIENT_URL
+        sync: false
+      - key: VERIFY_BASE_URL
+        sync: false
+      - key: TERMII_CHANNEL
+        value: generic
+  - type: cron
+    name: slirms-gis-sync
+    runtime: node
+    rootDir: api
+    schedule: "0 1 * * *"   # nightly, 01:00 UTC (02:00 WAT)
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: node dist/jobs/syncGis.js
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: SECRETS_KEY
+        sync: false

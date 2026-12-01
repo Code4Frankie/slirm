@@ -1,0 +1,1873 @@
+{
+  "info": {
+    "name": "SLIRMS API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Generated from api/docs/endpoints.mjs. Run **Auth → Sign in** first: it stores the token. Import slirms.postman_environment.json for the variables."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "stateCode",
+      "value": "BN"
+    },
+    {
+      "key": "stateId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Sign in",
+          "request": {
+            "method": "POST",
+            "description": "Returns a token to send as `Authorization: Bearer <token>`. Repeated failures lock the account for a while (429).\n\nAccess: No sign-in needed.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin.bn@slirms.test\",\n  \"password\": \"ChangeMe123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('token', pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Who am I",
+          "request": {
+            "method": "GET",
+            "description": "The signed-in user and their state. Works even while a password change is required.\n\nAccess: Any signed-in user (works while a password change is pending).",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ],
+              "variable": [],
+              "query": []
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Change password",
+          "request": {
+            "method": "POST",
+            "description": "At least 10 characters with letters and numbers. Returns a fresh token; every older token stops working.\n\nAccess: Any signed-in user (works while a password change is pending).",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/change-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "change-password"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"ChangeMe123!\",\n  \"newPassword\": \"River-stone-482\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('token', pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Reference",
+      "item": [
+        {
+          "name": "List states",
+          "request": {
+            "method": "GET",
+            "description": "All states; `isActive` says whether citizens can use it yet.\n\nAccess: No sign-in needed.",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reference/states",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reference",
+                "states"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "List a state’s LGAs",
+          "request": {
+            "method": "GET",
+            "description": "Access: No sign-in needed.",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reference/states/:code/lgas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reference",
+                "states",
+                ":code",
+                "lgas"
+              ],
+              "variable": [
+                {
+                  "key": "code",
+                  "value": "BN",
+                  "description": "State code, e.g. BN"
+                }
+              ],
+              "query": []
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Citizen",
+      "item": [
+        {
+          "name": "Find a title by file number",
+          "request": {
+            "method": "GET",
+            "description": "Spaces and dashes in the file number do not matter. Owner name is masked.\n\nAccess: No sign-in needed.",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/titles/search?state={{stateCode}}&file_no=BN/MK/0012/2004",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "titles",
+                "search"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "state",
+                  "value": "{{stateCode}}",
+                  "description": "State code"
+                },
+                {
+                  "key": "file_no",
+                  "value": "BN/MK/0012/2004",
+                  "description": "File number as written on the title document",
+                  "disabled": false
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Bills for a title",
+          "request": {
+            "method": "GET",
+            "description": "Includes today’s late penalty and the convenience fee. Amounts are in kobo.\n\nAccess: No sign-in needed.",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/bills/:fileNo?state={{stateCode}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "bills",
+                ":fileNo"
+              ],
+              "variable": [
+                {
+                  "key": "fileNo",
+                  "value": "BN/MK/0012/2004",
+                  "description": "File number"
+                }
+              ],
+              "query": [
+                {
+                  "key": "state",
+                  "value": "{{stateCode}}",
+                  "description": "State code"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Start a payment",
+          "request": {
+            "method": "POST",
+            "description": "Returns where to send the payer. Paystack: redirect to `authorizationUrl`. Remita: POST `post.fields` to `post.url`. 409 if the bill is already paid.\n\nAccess: No sign-in needed.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payments/initialize?state={{stateCode}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payments",
+                "initialize"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "state",
+                  "value": "{{stateCode}}",
+                  "description": "State code"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"billId\": \"66f1a2b3c4d5e6f7a8b9c0d1\",\n  \"email\": \"owner@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Payment status",
+          "request": {
+            "method": "GET",
+            "description": "Poll after the payer returns. `receiptNo` appears once the payment is confirmed.\n\nAccess: No sign-in needed.",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payments/status/:reference",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payments",
+                "status",
+                ":reference"
+              ],
+              "variable": [
+                {
+                  "key": "reference",
+                  "value": "SLR-REF",
+                  "description": "Payment reference from the return URL"
+                }
+              ],
+              "query": []
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Verify a receipt",
+          "request": {
+            "method": "GET",
+            "description": "What the QR code on a receipt opens. Owner details are not returned.\n\nAccess: No sign-in needed.",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/receipts/verify/:receiptNo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "receipts",
+                "verify",
+                ":receiptNo"
+              ],
+              "variable": [
+                {
+                  "key": "receiptNo",
+                  "value": "SLR-BN-2026-A1B2C3D4",
+                  "description": "Receipt number"
+                }
+              ],
+              "query": []
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Download a receipt (PDF)",
+          "request": {
+            "method": "GET",
+            "description": "Access: No sign-in needed.",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/receipts/:receiptNo/pdf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "receipts",
+                ":receiptNo",
+                "pdf"
+              ],
+              "variable": [
+                {
+                  "key": "receiptNo",
+                  "value": "SLR-BN-2026-A1B2C3D4",
+                  "description": "Receipt number"
+                }
+              ],
+              "query": []
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Titles",
+      "item": [
+        {
+          "name": "List titles",
+          "request": {
+            "method": "GET",
+            "description": "Officers see only their own LGA.\n\nAccess: Signed in: SUPER_ADMIN, STATE_ADMIN or OFFICER.",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/titles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "titles"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "state_id",
+                  "value": "{{stateId}}",
+                  "description": "SUPER_ADMIN only: which state to act on",
+                  "disabled": true
+                },
+                {
+                  "key": "q",
+                  "value": "",
+                  "description": "Search file number or holder",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "Filter by status",
+                  "disabled": true
+                },
+                {
+                  "key": "lga_id",
+                  "value": "",
+                  "description": "Only this LGA (officers are always limited to their own)",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "Page number, from 1",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "25",
+                  "description": "Rows per page, 1 to 100",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Fix a title",
+          "request": {
+            "method": "PATCH",
+            "description": "Set rent, owner, phone, land use or status, typically for a title held back as NEEDS_REVIEW. Setting a rent activates it. Officers: own LGA only.\n\nAccess: Signed in: SUPER_ADMIN, STATE_ADMIN or OFFICER.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/titles/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "titles",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "66f2a2b3c4d5e6f7a8b9c0d1",
+                  "description": "Title id"
+                }
+              ],
+              "query": [
+                {
+                  "key": "state_id",
+                  "value": "{{stateId}}",
+                  "description": "SUPER_ADMIN only: which state to act on",
+                  "disabled": true
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"annualRentNaira\": 45000,\n  \"status\": \"ACTIVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Read a file’s columns",
+          "request": {
+            "method": "POST",
+            "description": "Step 1 of an import. Reads a CSV, Excel, GeoJSON or zipped shapefile and suggests how its columns map onto SLIRMS fields. Nothing is saved.\n\nAccess: Signed in: SUPER_ADMIN, STATE_ADMIN or OFFICER.",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/titles/import/inspect",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "titles",
+                "import",
+                "inspect"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "state_id",
+                  "value": "{{stateId}}",
+                  "description": "SUPER_ADMIN only: which state to act on",
+                  "disabled": true
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": [],
+                  "description": "CSV, .xlsx, .geojson or .zip shapefile (up to 30 MB)"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Import titles",
+          "request": {
+            "method": "POST",
+            "description": "Run with `dry_run=true` first to get a report; nothing is saved until you repeat the call with `dry_run=false`. Returns 422 with the report if every row was rejected.\n\nAccess: Signed in: SUPER_ADMIN, STATE_ADMIN or OFFICER.",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/titles/bulk-upload",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "titles",
+                "bulk-upload"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "state_id",
+                  "value": "{{stateId}}",
+                  "description": "SUPER_ADMIN only: which state to act on",
+                  "disabled": true
+                },
+                {
+                  "key": "dry_run",
+                  "value": "false",
+                  "description": "true = report only",
+                  "disabled": true
+                },
+                {
+                  "key": "on_duplicate",
+                  "value": "skip",
+                  "description": "When a file number already exists",
+                  "disabled": true
+                },
+                {
+                  "key": "mapping_name",
+                  "value": "",
+                  "description": "Use a saved mapping by name",
+                  "disabled": true
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": [],
+                  "description": "The data file"
+                },
+                {
+                  "key": "mapping",
+                  "type": "text",
+                  "value": "",
+                  "description": "JSON mapping (see GET /titles/import-mappings). Optional: best guess if omitted.",
+                  "disabled": false
+                },
+                {
+                  "key": "save_mapping_as",
+                  "type": "text",
+                  "value": "",
+                  "description": "Save the mapping under this name",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Download the CSV template",
+          "request": {
+            "method": "GET",
+            "description": "Access: Signed in: SUPER_ADMIN, STATE_ADMIN or OFFICER.",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/titles/bulk-upload/template",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "titles",
+                "bulk-upload",
+                "template"
+              ],
+              "variable": [],
+              "query": []
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Saved import mappings",
+          "request": {
+            "method": "GET",
+            "description": "Access: Signed in: SUPER_ADMIN, STATE_ADMIN or OFFICER.",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/titles/import-mappings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "titles",
+                "import-mappings"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "state_id",
+                  "value": "{{stateId}}",
+                  "description": "SUPER_ADMIN only: which state to act on",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete a saved mapping",
+          "request": {
+            "method": "DELETE",
+            "description": "Access: Signed in: SUPER_ADMIN or STATE_ADMIN.",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/titles/import-mappings/:name",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "titles",
+                "import-mappings",
+                ":name"
+              ],
+              "variable": [
+                {
+                  "key": "name",
+                  "value": "Benue GIS export",
+                  "description": "Mapping name"
+                }
+              ],
+              "query": [
+                {
+                  "key": "state_id",
+                  "value": "{{stateId}}",
+                  "description": "SUPER_ADMIN only: which state to act on",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Billing",
+      "item": [
+        {
+          "name": "Preview bill generation",
+          "request": {
+            "method": "GET",
+            "description": "How many bills a run for this year would create.\n\nAccess: Signed in: SUPER_ADMIN or STATE_ADMIN.",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/billing/preview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "billing",
+                "preview"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "state_id",
+                  "value": "{{stateId}}",
+                  "description": "SUPER_ADMIN only: which state to act on",
+                  "disabled": true
+                },
+                {
+                  "key": "year",
+                  "value": "",
+                  "description": "Billing year (defaults to the current year)",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Generate bills",
+          "request": {
+            "method": "POST",
+            "description": "Creates the year’s bills for titles that have none. Safe to repeat. Bills are also created automatically on 1 January.\n\nAccess: Signed in: SUPER_ADMIN or STATE_ADMIN.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/billing/generate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "billing",
+                "generate"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "state_id",
+                  "value": "{{stateId}}",
+                  "description": "SUPER_ADMIN only: which state to act on",
+                  "disabled": true
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"year\": 2026,\n  \"notify\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Payments",
+      "item": [
+        {
+          "name": "List payments",
+          "request": {
+            "method": "GET",
+            "description": "Newest first. Officers see only their own LGA. MISMATCH = the amount received differed from the bill.\n\nAccess: Signed in: SUPER_ADMIN, STATE_ADMIN or OFFICER.",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payments"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "state_id",
+                  "value": "{{stateId}}",
+                  "description": "SUPER_ADMIN only: which state to act on",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "Filter by status",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "Page number, from 1",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "25",
+                  "description": "Rows per page, 1 to 100",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Paystack webhook",
+          "request": {
+            "method": "POST",
+            "description": "Called by Paystack, not by apps. The `x-paystack-signature` header (HMAC-SHA512 of the raw body) is verified.\n\nAccess: No sign-in needed.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/webhooks/paystack",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "webhooks",
+                "paystack"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event\": \"charge.success\",\n  \"data\": {\n    \"reference\": \"SLR-…\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Remita notification",
+          "request": {
+            "method": "POST",
+            "description": "Called by Remita. The payload is not signed, so it is never trusted: it only says which payment to re-check against Remita’s own status API.\n\nAccess: No sign-in needed.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/webhooks/remita",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "webhooks",
+                "remita"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "[\n  {\n    \"rrr\": \"280007123456\"\n  }\n]",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Dashboard",
+      "item": [
+        {
+          "name": "Revenue summary",
+          "request": {
+            "method": "GET",
+            "description": "Expected vs collected, by LGA and by month, plus the latest payments. Officers see their own LGA.\n\nAccess: Signed in: SUPER_ADMIN, STATE_ADMIN or OFFICER.",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dashboard/igr-summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dashboard",
+                "igr-summary"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "state_id",
+                  "value": "{{stateId}}",
+                  "description": "SUPER_ADMIN only: which state to act on",
+                  "disabled": true
+                },
+                {
+                  "key": "year",
+                  "value": "",
+                  "description": "Billing year (defaults to the current year)",
+                  "disabled": true
+                },
+                {
+                  "key": "lga_id",
+                  "value": "",
+                  "description": "Only this LGA (officers are always limited to their own)",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Defaulters",
+          "request": {
+            "method": "GET",
+            "description": "Unpaid bills past their due date, with today’s penalty, largest first. Use `format=csv` to download.\n\nAccess: Signed in: SUPER_ADMIN, STATE_ADMIN or OFFICER.",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dashboard/defaulters",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dashboard",
+                "defaulters"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "state_id",
+                  "value": "{{stateId}}",
+                  "description": "SUPER_ADMIN only: which state to act on",
+                  "disabled": true
+                },
+                {
+                  "key": "year",
+                  "value": "",
+                  "description": "Billing year (defaults to the current year)",
+                  "disabled": true
+                },
+                {
+                  "key": "lga_id",
+                  "value": "",
+                  "description": "Only this LGA (officers are always limited to their own)",
+                  "disabled": true
+                },
+                {
+                  "key": "format",
+                  "value": "json",
+                  "description": "json or csv",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "Page number, from 1",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "25",
+                  "description": "Rows per page, 1 to 100",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Settings",
+      "item": [
+        {
+          "name": "State settings",
+          "request": {
+            "method": "GET",
+            "description": "Access: Signed in: SUPER_ADMIN, STATE_ADMIN or OFFICER.",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/settings/state",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "settings",
+                "state"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "state_id",
+                  "value": "{{stateId}}",
+                  "description": "SUPER_ADMIN only: which state to act on",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update state settings",
+          "request": {
+            "method": "PUT",
+            "description": "Go live, due date, late penalty, convenience fee, land uses. Applies to bills and payments from now on.\n\nAccess: Signed in: SUPER_ADMIN (the platform administrator) only.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/settings/state",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "settings",
+                "state"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "state_id",
+                  "value": "{{stateId}}",
+                  "description": "SUPER_ADMIN only: which state to act on",
+                  "disabled": true
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": true,\n  \"penaltyRatePercent\": 10,\n  \"dueMonth\": 3,\n  \"dueDay\": 31\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Rent rate card",
+          "request": {
+            "method": "GET",
+            "description": "Access: Signed in: SUPER_ADMIN, STATE_ADMIN or OFFICER.",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/settings/rent-rates",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "settings",
+                "rent-rates"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "state_id",
+                  "value": "{{stateId}}",
+                  "description": "SUPER_ADMIN only: which state to act on",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Replace the rent rate card",
+          "request": {
+            "method": "PUT",
+            "description": "Rent = plot size × rate, never below the minimum. An LGA rate overrides the state-wide rate. Applies to future imports.\n\nAccess: Signed in: SUPER_ADMIN or STATE_ADMIN.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/settings/rent-rates",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "settings",
+                "rent-rates"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "state_id",
+                  "value": "{{stateId}}",
+                  "description": "SUPER_ADMIN only: which state to act on",
+                  "disabled": true
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rates\": [\n    {\n      \"landUse\": \"RESIDENTIAL\",\n      \"ratePerSqmNaira\": 50,\n      \"minimumNaira\": 20000\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Payment settings",
+          "request": {
+            "method": "GET",
+            "description": "The account number is masked.\n\nAccess: Signed in: SUPER_ADMIN, STATE_ADMIN or OFFICER.",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/settings/payment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "settings",
+                "payment"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "state_id",
+                  "value": "{{stateId}}",
+                  "description": "SUPER_ADMIN only: which state to act on",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update payment settings",
+          "request": {
+            "method": "PUT",
+            "description": "Changes where citizens’ money is paid. Omitted fields keep their current value.\n\nAccess: Signed in: SUPER_ADMIN (the platform administrator) only.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/settings/payment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "settings",
+                "payment"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "state_id",
+                  "value": "{{stateId}}",
+                  "description": "SUPER_ADMIN only: which state to act on",
+                  "disabled": true
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentProvider\": \"paystack\",\n  \"tsaBank\": \"CBN\",\n  \"tsaBankCode\": \"058\",\n  \"tsaAccount\": \"0123456789\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "List staff",
+          "request": {
+            "method": "GET",
+            "description": "Access: Signed in: SUPER_ADMIN or STATE_ADMIN.",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "state_id",
+                  "value": "{{stateId}}",
+                  "description": "SUPER_ADMIN only: which state to act on",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Add a staff account",
+          "request": {
+            "method": "POST",
+            "description": "The temporary password is returned once and never again; the person must replace it at first sign-in. State admins can create officers; only SUPER_ADMIN can create state admins.\n\nAccess: Signed in: SUPER_ADMIN or STATE_ADMIN.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "state_id",
+                  "value": "{{stateId}}",
+                  "description": "SUPER_ADMIN only: which state to act on",
+                  "disabled": true
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ada Obi\",\n  \"email\": \"ada@example.org\",\n  \"role\": \"OFFICER\",\n  \"lgaId\": \"66e1a2b3c4d5e6f7a8b9c0d1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update or deactivate a staff account",
+          "request": {
+            "method": "PATCH",
+            "description": "Deactivating signs the person out immediately.\n\nAccess: Signed in: SUPER_ADMIN or STATE_ADMIN.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "66f4a2b3c4d5e6f7a8b9c0d1",
+                  "description": "User id"
+                }
+              ],
+              "query": [
+                {
+                  "key": "state_id",
+                  "value": "{{stateId}}",
+                  "description": "SUPER_ADMIN only: which state to act on",
+                  "disabled": true
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Reset a password",
+          "request": {
+            "method": "POST",
+            "description": "Returns a new temporary password once and signs the person out.\n\nAccess: Signed in: SUPER_ADMIN or STATE_ADMIN.",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/:id/reset-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                ":id",
+                "reset-password"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "66f4a2b3c4d5e6f7a8b9c0d1",
+                  "description": "User id"
+                }
+              ],
+              "query": [
+                {
+                  "key": "state_id",
+                  "value": "{{stateId}}",
+                  "description": "SUPER_ADMIN only: which state to act on",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "GIS",
+      "item": [
+        {
+          "name": "List GIS connections",
+          "request": {
+            "method": "GET",
+            "description": "Stored credentials are never returned; `auth.hasSecret` says whether one exists.\n\nAccess: Signed in: SUPER_ADMIN or STATE_ADMIN.",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/gis/sources",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "gis",
+                "sources"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "state_id",
+                  "value": "{{stateId}}",
+                  "description": "SUPER_ADMIN only: which state to act on",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Connect a GIS",
+          "request": {
+            "method": "POST",
+            "description": "Run /gis/sources/test first. Do not put a token in the URL; use `auth.secret` (stored encrypted).\n\nAccess: Signed in: SUPER_ADMIN (the platform administrator) only.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/gis/sources",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "gis",
+                "sources"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "state_id",
+                  "value": "{{stateId}}",
+                  "description": "SUPER_ADMIN only: which state to act on",
+                  "disabled": true
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Benue parcels\",\n  \"type\": \"ARCGIS\",\n  \"url\": \"https://gis.example.org/arcgis/rest/services/Parcels/FeatureServer/0\",\n  \"auth\": {\n    \"type\": \"NONE\"\n  },\n  \"mapping\": {\n    \"fields\": {\n      \"file_no\": \"PLOT_NO\",\n      \"lga\": \"LGA\",\n      \"land_use\": \"LANDUSE\"\n    }\n  },\n  \"schedule\": \"MANUAL\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Edit a GIS connection",
+          "request": {
+            "method": "PUT",
+            "description": "Same body as creating. Leave `auth.secret` out to keep the stored credential; send `auth.clearSecret: true` to remove it.\n\nAccess: Signed in: SUPER_ADMIN (the platform administrator) only.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/gis/sources/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "gis",
+                "sources",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "66f6a2b3c4d5e6f7a8b9c0d1",
+                  "description": "Source id"
+                }
+              ],
+              "query": [
+                {
+                  "key": "state_id",
+                  "value": "{{stateId}}",
+                  "description": "SUPER_ADMIN only: which state to act on",
+                  "disabled": true
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Benue parcels\",\n  \"type\": \"ARCGIS\",\n  \"url\": \"https://gis.example.org/arcgis/rest/services/Parcels/FeatureServer/0\",\n  \"schedule\": \"NIGHTLY\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Remove a GIS connection",
+          "request": {
+            "method": "DELETE",
+            "description": "Existing titles are kept.\n\nAccess: Signed in: SUPER_ADMIN (the platform administrator) only.",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/gis/sources/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "gis",
+                "sources",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "66f6a2b3c4d5e6f7a8b9c0d1",
+                  "description": "Source id"
+                }
+              ],
+              "query": [
+                {
+                  "key": "state_id",
+                  "value": "{{stateId}}",
+                  "description": "SUPER_ADMIN only: which state to act on",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Test a GIS connection",
+          "request": {
+            "method": "POST",
+            "description": "Fetches a small sample and suggests a mapping. Nothing is saved. Pass `sourceId` to reuse a stored credential.\n\nAccess: Signed in: SUPER_ADMIN (the platform administrator) only.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/gis/sources/test",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "gis",
+                "sources",
+                "test"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "state_id",
+                  "value": "{{stateId}}",
+                  "description": "SUPER_ADMIN only: which state to act on",
+                  "disabled": true
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"ARCGIS\",\n  \"url\": \"https://gis.example.org/arcgis/rest/services/Parcels/FeatureServer/0\",\n  \"auth\": {\n    \"type\": \"NONE\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Start a sync",
+          "request": {
+            "method": "POST",
+            "description": "Returns 202 immediately; poll /gis/runs. Use `dry_run=true` to preview without saving. Safety checks can stop a sync that would change too much; only SUPER_ADMIN may `force`.\n\nAccess: Signed in: SUPER_ADMIN or STATE_ADMIN.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/gis/sources/:id/sync",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "gis",
+                "sources",
+                ":id",
+                "sync"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "66f6a2b3c4d5e6f7a8b9c0d1",
+                  "description": "Source id"
+                }
+              ],
+              "query": [
+                {
+                  "key": "state_id",
+                  "value": "{{stateId}}",
+                  "description": "SUPER_ADMIN only: which state to act on",
+                  "disabled": true
+                },
+                {
+                  "key": "dry_run",
+                  "value": "false",
+                  "description": "true = preview only",
+                  "disabled": true
+                },
+                {
+                  "key": "force",
+                  "value": "false",
+                  "description": "Override safety checks (SUPER_ADMIN)",
+                  "disabled": true
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Recent sync runs",
+          "request": {
+            "method": "GET",
+            "description": "Access: Signed in: SUPER_ADMIN or STATE_ADMIN.",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/gis/runs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "gis",
+                "runs"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "state_id",
+                  "value": "{{stateId}}",
+                  "description": "SUPER_ADMIN only: which state to act on",
+                  "disabled": true
+                },
+                {
+                  "key": "source_id",
+                  "value": "",
+                  "description": "Only this source",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "15",
+                  "description": "1 to 50",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "One sync run in detail",
+          "request": {
+            "method": "GET",
+            "description": "Counts, the first 100 changes (before/after) and the rows that could not be used.\n\nAccess: Signed in: SUPER_ADMIN or STATE_ADMIN.",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/gis/runs/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "gis",
+                "runs",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "66f7a2b3c4d5e6f7a8b9c0d1",
+                  "description": "Run id"
+                }
+              ],
+              "query": [
+                {
+                  "key": "state_id",
+                  "value": "{{stateId}}",
+                  "description": "SUPER_ADMIN only: which state to act on",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "System",
+      "item": [
+        {
+          "name": "Health check",
+          "request": {
+            "method": "GET",
+            "description": "Returns `{ ok: true }` when the API is running. Not under /api/v1.\n\nAccess: No sign-in needed.",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

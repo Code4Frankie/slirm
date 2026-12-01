@@ -1,0 +1,17 @@
+{
+  "name": "slirms-web",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "description": "SLIRMS website: plain HTML, CSS and JavaScript (ES modules). No build step.",
+  "scripts": {
+    "dev": "node dev-server.mjs",
+    "build": "node build-config.mjs",
+    "test": "node --test \"test/*.test.mjs\"",
+    "test:browser": "node test/browser.mjs",
+    "dev:mock": "node test/mock-api.mjs"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

@@ -1,0 +1,4037 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "SLIRMS API",
+    "version": "0.2.0",
+    "description": "State Land Information & Revenue Management System: billing and collection of land rent.\n\n**Amounts** are integers in **kobo** (₦1 = 100 kobo).\n**Errors** are `{ \"error\": \"message\" }` with a matching HTTP status.\n**Staff calls** need `Authorization: Bearer <token>` from `POST /auth/login`. Use **Authorize** above, then **Try it out**.\n**Citizen calls** are public and take `?state=<code>` (for example `BN`).\n**Super admins** pass `?state_id=<id>` on staff calls to choose the state.\n**Rate limit:** 120 requests a minute per address."
+  },
+  "servers": [
+    {
+      "url": "/api/v1",
+      "description": "This server"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Auth",
+      "description": "Staff sign-in and password changes."
+    },
+    {
+      "name": "Reference",
+      "description": "States and LGAs. Public."
+    },
+    {
+      "name": "Citizen",
+      "description": "What a land owner does: find a title, see bills, pay, verify a receipt. Public; pass ?state=<code>."
+    },
+    {
+      "name": "Titles",
+      "description": "The land registry: search, edit, import files."
+    },
+    {
+      "name": "Billing",
+      "description": "Creating a year’s bills."
+    },
+    {
+      "name": "Payments",
+      "description": "Payment history and provider webhooks."
+    },
+    {
+      "name": "Dashboard",
+      "description": "Revenue figures and defaulters."
+    },
+    {
+      "name": "Settings",
+      "description": "State configuration, rent rates and payment account."
+    },
+    {
+      "name": "Users",
+      "description": "Staff accounts."
+    },
+    {
+      "name": "GIS",
+      "description": "Keep titles in step with a state’s GIS."
+    },
+    {
+      "name": "System",
+      "description": "Health."
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Health check",
+        "operationId": "get_health",
+        "description": "Returns `{ ok: true }` when the API is running. Not under /api/v1.\n\n**Access:** No sign-in needed.",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "ok": true
+                }
+              }
+            }
+          }
+        },
+        "servers": [
+          {
+            "url": "/"
+          }
+        ]
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Sign in",
+        "operationId": "post_auth_login",
+        "description": "Returns a token to send as `Authorization: Bearer <token>`. Repeated failures lock the account for a while (429).\n\n**Access:** No sign-in needed.",
+        "security": [],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "email",
+                  "password"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "password": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "email": "admin.bn@slirms.test",
+                "password": "ChangeMe123!"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "token": "<jwt>",
+                  "user": {
+                    "id": "66f0…",
+                    "name": "Benue Admin",
+                    "email": "admin.bn@slirms.test",
+                    "role": "STATE_ADMIN",
+                    "stateId": "66e0…",
+                    "mustChangePassword": false
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Who am I",
+        "operationId": "get_auth_me",
+        "description": "The signed-in user and their state. Works even while a password change is required.\n\n**Access:** Any signed-in user (works while a password change is pending).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "user": {
+                    "id": "66f0…",
+                    "name": "Benue Admin",
+                    "email": "admin.bn@slirms.test",
+                    "role": "STATE_ADMIN",
+                    "lgaId": null,
+                    "mustChangePassword": false
+                  },
+                  "state": {
+                    "id": "66e0…",
+                    "code": "BN",
+                    "name": "Benue"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/change-password": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Change password",
+        "operationId": "post_auth_change_password",
+        "description": "At least 10 characters with letters and numbers. Returns a fresh token; every older token stops working.\n\n**Access:** Any signed-in user (works while a password change is pending).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "currentPassword",
+                  "newPassword"
+                ],
+                "properties": {
+                  "currentPassword": {
+                    "type": "string"
+                  },
+                  "newPassword": {
+                    "type": "string",
+                    "minLength": 10
+                  }
+                }
+              },
+              "example": {
+                "currentPassword": "ChangeMe123!",
+                "newPassword": "River-stone-482"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "token": "<jwt>"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reference/states": {
+      "get": {
+        "tags": [
+          "Reference"
+        ],
+        "summary": "List states",
+        "operationId": "get_reference_states",
+        "description": "All states; `isActive` says whether citizens can use it yet.\n\n**Access:** No sign-in needed.",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": [
+                  {
+                    "id": "66e0…",
+                    "code": "BN",
+                    "name": "Benue",
+                    "zone": "North Central",
+                    "isActive": true
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reference/states/{code}/lgas": {
+      "get": {
+        "tags": [
+          "Reference"
+        ],
+        "summary": "List a state’s LGAs",
+        "operationId": "get_reference_states_code_lgas",
+        "description": "**Access:** No sign-in needed.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "description": "State code, e.g. BN",
+            "schema": {
+              "type": "string"
+            },
+            "example": "BN"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": [
+                  {
+                    "id": "66e1…",
+                    "name": "Makurdi"
+                  }
+                ]
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/titles/search": {
+      "get": {
+        "tags": [
+          "Citizen"
+        ],
+        "summary": "Find a title by file number",
+        "operationId": "get_titles_search",
+        "description": "Spaces and dashes in the file number do not matter. Owner name is masked.\n\n**Access:** No sign-in needed.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": true,
+            "description": "State code, e.g. BN. The state must be live for citizens.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "BN"
+          },
+          {
+            "name": "file_no",
+            "in": "query",
+            "required": true,
+            "description": "File number as written on the title document",
+            "schema": {
+              "type": "string"
+            },
+            "example": "BN/MK/0012/2004"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "fileNo": "BN/MK/0012/2004",
+                  "ownerName": "A*** O***",
+                  "lga": "Makurdi",
+                  "landUse": "RESIDENTIAL"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bills/{fileNo}": {
+      "get": {
+        "tags": [
+          "Citizen"
+        ],
+        "summary": "Bills for a title",
+        "operationId": "get_bills_fileNo",
+        "description": "Includes today’s late penalty and the convenience fee. Amounts are in kobo.\n\n**Access:** No sign-in needed.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "fileNo",
+            "in": "path",
+            "required": true,
+            "description": "File number",
+            "schema": {
+              "type": "string"
+            },
+            "example": "BN/MK/0012/2004"
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": true,
+            "description": "State code, e.g. BN. The state must be live for citizens.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "BN"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "fileNo": "BN/MK/0012/2004",
+                  "bills": [
+                    {
+                      "id": "66f1…",
+                      "year": 2026,
+                      "dueDate": "2026-03-31T22:59:59.000Z",
+                      "baseKobo": 4510000,
+                      "penaltyKobo": 902000,
+                      "totalKobo": 5412000,
+                      "feeKobo": 50000,
+                      "payableKobo": 5462000,
+                      "status": "OVERDUE"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/payments/initialize": {
+      "post": {
+        "tags": [
+          "Citizen"
+        ],
+        "summary": "Start a payment",
+        "operationId": "post_payments_initialize",
+        "description": "Returns where to send the payer. Paystack: redirect to `authorizationUrl`. Remita: POST `post.fields` to `post.url`. 409 if the bill is already paid.\n\n**Access:** No sign-in needed.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": true,
+            "description": "State code, e.g. BN. The state must be live for citizens.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "BN"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "billId"
+                ],
+                "properties": {
+                  "billId": {
+                    "type": "string",
+                    "description": "24-character bill id",
+                    "example": "66f1a2b3c4d5e6f7a8b9c0d1"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  }
+                }
+              },
+              "example": {
+                "billId": "66f1a2b3c4d5e6f7a8b9c0d1",
+                "email": "owner@example.com"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "authorizationUrl": "https://checkout.paystack.com/abc123",
+                  "reference": "SLR-…"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/payments/status/{reference}": {
+      "get": {
+        "tags": [
+          "Citizen"
+        ],
+        "summary": "Payment status",
+        "operationId": "get_payments_status_reference",
+        "description": "Poll after the payer returns. `receiptNo` appears once the payment is confirmed.\n\n**Access:** No sign-in needed.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "description": "Payment reference from the return URL",
+            "schema": {
+              "type": "string"
+            },
+            "example": "SLR-REF"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": "SUCCESS",
+                  "amountKobo": 5462000,
+                  "receiptNo": "SLR-BN-2026-A1B2C3D4",
+                  "pdfPath": "/api/v1/receipts/SLR-BN-2026-A1B2C3D4/pdf"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/receipts/verify/{receiptNo}": {
+      "get": {
+        "tags": [
+          "Citizen"
+        ],
+        "summary": "Verify a receipt",
+        "operationId": "get_receipts_verify_receiptNo",
+        "description": "What the QR code on a receipt opens. Owner details are not returned.\n\n**Access:** No sign-in needed.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "receiptNo",
+            "in": "path",
+            "required": true,
+            "description": "Receipt number",
+            "schema": {
+              "type": "string"
+            },
+            "example": "SLR-BN-2026-A1B2C3D4"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "valid": true,
+                  "receiptNo": "SLR-BN-2026-A1B2C3D4",
+                  "issuedAt": "2026-11-20T10:00:00.000Z",
+                  "state": "Benue",
+                  "fileNo": "BN/MK/0012/2004",
+                  "year": 2026,
+                  "amountKobo": 5412000,
+                  "pdfPath": "/api/v1/receipts/SLR-BN-2026-A1B2C3D4/pdf"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/receipts/{receiptNo}/pdf": {
+      "get": {
+        "tags": [
+          "Citizen"
+        ],
+        "summary": "Download a receipt (PDF)",
+        "operationId": "get_receipts_receiptNo_pdf",
+        "description": "**Access:** No sign-in needed.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "receiptNo",
+            "in": "path",
+            "required": true,
+            "description": "Receipt number",
+            "schema": {
+              "type": "string"
+            },
+            "example": "SLR-BN-2026-A1B2C3D4"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/titles": {
+      "get": {
+        "tags": [
+          "Titles"
+        ],
+        "summary": "List titles",
+        "operationId": "get_titles",
+        "description": "Officers see only their own LGA.\n\n**Access:** Signed in: SUPER_ADMIN, STATE_ADMIN or OFFICER.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "state_id",
+            "in": "query",
+            "required": false,
+            "description": "Required only when signed in as SUPER_ADMIN, who chooses which state to act on. Everyone else is limited to their own state.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Search file number or holder",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Filter by status",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ACTIVE",
+                "INACTIVE",
+                "REVOKED",
+                "NEEDS_REVIEW"
+              ]
+            }
+          },
+          {
+            "name": "lga_id",
+            "in": "query",
+            "required": false,
+            "description": "Only this LGA (officers are always limited to their own)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page number, from 1",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Rows per page, 1 to 100",
+            "schema": {
+              "type": "integer",
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "total": 1,
+                  "limit": 25,
+                  "items": [
+                    {
+                      "id": "66f2…",
+                      "fileNo": "BN/MK/0012/2004",
+                      "ownerName": "Ada Obi",
+                      "phone": "08031234567",
+                      "lga": "Makurdi",
+                      "landUse": "RESIDENTIAL",
+                      "plotSizeSqm": 600,
+                      "annualRentKobo": 4510000,
+                      "rentSource": "FILE",
+                      "status": "ACTIVE",
+                      "reviewFlags": []
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role cannot do this, or a password change is required first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/titles/{id}": {
+      "patch": {
+        "tags": [
+          "Titles"
+        ],
+        "summary": "Fix a title",
+        "operationId": "patch_titles_id",
+        "description": "Set rent, owner, phone, land use or status, typically for a title held back as NEEDS_REVIEW. Setting a rent activates it. Officers: own LGA only.\n\n**Access:** Signed in: SUPER_ADMIN, STATE_ADMIN or OFFICER.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Title id",
+            "schema": {
+              "type": "string"
+            },
+            "example": "66f2a2b3c4d5e6f7a8b9c0d1"
+          },
+          {
+            "name": "state_id",
+            "in": "query",
+            "required": false,
+            "description": "Required only when signed in as SUPER_ADMIN, who chooses which state to act on. Everyone else is limited to their own state.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "annualRentNaira": {
+                    "type": "number"
+                  },
+                  "ownerName": {
+                    "type": "string"
+                  },
+                  "phone": {
+                    "type": "string"
+                  },
+                  "landUse": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE",
+                      "INACTIVE",
+                      "REVOKED"
+                    ]
+                  }
+                }
+              },
+              "example": {
+                "annualRentNaira": 45000,
+                "status": "ACTIVE"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "ok": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role cannot do this, or a password change is required first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/titles/import/inspect": {
+      "post": {
+        "tags": [
+          "Titles"
+        ],
+        "summary": "Read a file’s columns",
+        "operationId": "post_titles_import_inspect",
+        "description": "Step 1 of an import. Reads a CSV, Excel, GeoJSON or zipped shapefile and suggests how its columns map onto SLIRMS fields. Nothing is saved.\n\n**Access:** Signed in: SUPER_ADMIN, STATE_ADMIN or OFFICER.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "state_id",
+            "in": "query",
+            "required": false,
+            "description": "Required only when signed in as SUPER_ADMIN, who chooses which state to act on. Everyone else is limited to their own state.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "CSV, .xlsx, .geojson or .zip shapefile (up to 30 MB)"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "format": "csv",
+                  "rowCount": 3,
+                  "headers": [
+                    "PLOT_NO",
+                    "OWNER",
+                    "LGA_NAME",
+                    "LANDUSE"
+                  ],
+                  "hasGeometry": false,
+                  "suggestedMapping": {
+                    "fields": {
+                      "file_no": "PLOT_NO"
+                    }
+                  },
+                  "rentRatesConfigured": 1
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role cannot do this, or a password change is required first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/titles/bulk-upload": {
+      "post": {
+        "tags": [
+          "Titles"
+        ],
+        "summary": "Import titles",
+        "operationId": "post_titles_bulk_upload",
+        "description": "Run with `dry_run=true` first to get a report; nothing is saved until you repeat the call with `dry_run=false`. Returns 422 with the report if every row was rejected.\n\n**Access:** Signed in: SUPER_ADMIN, STATE_ADMIN or OFFICER.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "state_id",
+            "in": "query",
+            "required": false,
+            "description": "Required only when signed in as SUPER_ADMIN, who chooses which state to act on. Everyone else is limited to their own state.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "description": "true = report only",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "default": "false"
+            }
+          },
+          {
+            "name": "on_duplicate",
+            "in": "query",
+            "required": false,
+            "description": "When a file number already exists",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "skip",
+                "update"
+              ],
+              "default": "skip"
+            }
+          },
+          {
+            "name": "mapping_name",
+            "in": "query",
+            "required": false,
+            "description": "Use a saved mapping by name",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "The data file"
+                  },
+                  "mapping": {
+                    "type": "string",
+                    "description": "JSON mapping (see GET /titles/import-mappings). Optional: best guess if omitted."
+                  },
+                  "save_mapping_as": {
+                    "type": "string",
+                    "description": "Save the mapping under this name"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "dryRun": true,
+                  "totalRows": 3,
+                  "validRows": 2,
+                  "rejectedRows": 1,
+                  "inserted": 0,
+                  "updated": 0,
+                  "skippedExisting": 0,
+                  "needsReview": 1,
+                  "expectedAnnualRevenueKobo": 9020000,
+                  "unmapped": {
+                    "lga": [],
+                    "landUse": []
+                  },
+                  "preview": [],
+                  "errors": []
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role cannot do this, or a password change is required first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/titles/bulk-upload/template": {
+      "get": {
+        "tags": [
+          "Titles"
+        ],
+        "summary": "Download the CSV template",
+        "operationId": "get_titles_bulk_upload_template",
+        "description": "**Access:** Signed in: SUPER_ADMIN, STATE_ADMIN or OFFICER.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role cannot do this, or a password change is required first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/titles/import-mappings": {
+      "get": {
+        "tags": [
+          "Titles"
+        ],
+        "summary": "Saved import mappings",
+        "operationId": "get_titles_import_mappings",
+        "description": "**Access:** Signed in: SUPER_ADMIN, STATE_ADMIN or OFFICER.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "state_id",
+            "in": "query",
+            "required": false,
+            "description": "Required only when signed in as SUPER_ADMIN, who chooses which state to act on. Everyone else is limited to their own state.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": [
+                  {
+                    "name": "Benue GIS export",
+                    "config": {
+                      "fields": {
+                        "file_no": "PLOT_NO"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role cannot do this, or a password change is required first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/titles/import-mappings/{name}": {
+      "delete": {
+        "tags": [
+          "Titles"
+        ],
+        "summary": "Delete a saved mapping",
+        "operationId": "delete_titles_import_mappings_name",
+        "description": "**Access:** Signed in: SUPER_ADMIN or STATE_ADMIN.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "description": "Mapping name",
+            "schema": {
+              "type": "string"
+            },
+            "example": "Benue GIS export"
+          },
+          {
+            "name": "state_id",
+            "in": "query",
+            "required": false,
+            "description": "Required only when signed in as SUPER_ADMIN, who chooses which state to act on. Everyone else is limited to their own state.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "ok": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role cannot do this, or a password change is required first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/billing/preview": {
+      "get": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "Preview bill generation",
+        "operationId": "get_billing_preview",
+        "description": "How many bills a run for this year would create.\n\n**Access:** Signed in: SUPER_ADMIN or STATE_ADMIN.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "state_id",
+            "in": "query",
+            "required": false,
+            "description": "Required only when signed in as SUPER_ADMIN, who chooses which state to act on. Everyone else is limited to their own state.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "description": "Billing year (defaults to the current year)",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "year": 2026,
+                  "billableTitles": 30,
+                  "alreadyBilled": 20,
+                  "toCreate": 10,
+                  "needsReview": 1
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role cannot do this, or a password change is required first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/billing/generate": {
+      "post": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "Generate bills",
+        "operationId": "post_billing_generate",
+        "description": "Creates the year’s bills for titles that have none. Safe to repeat. Bills are also created automatically on 1 January.\n\n**Access:** Signed in: SUPER_ADMIN or STATE_ADMIN.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "state_id",
+            "in": "query",
+            "required": false,
+            "description": "Required only when signed in as SUPER_ADMIN, who chooses which state to act on. Everyone else is limited to their own state.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "year": {
+                    "type": "integer"
+                  },
+                  "notify": {
+                    "type": "boolean",
+                    "description": "Also text each owner their bill"
+                  }
+                }
+              },
+              "example": {
+                "year": 2026,
+                "notify": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "year": 2026,
+                  "created": 10,
+                  "notifying": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role cannot do this, or a password change is required first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/payments": {
+      "get": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "List payments",
+        "operationId": "get_payments",
+        "description": "Newest first. Officers see only their own LGA. MISMATCH = the amount received differed from the bill.\n\n**Access:** Signed in: SUPER_ADMIN, STATE_ADMIN or OFFICER.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "state_id",
+            "in": "query",
+            "required": false,
+            "description": "Required only when signed in as SUPER_ADMIN, who chooses which state to act on. Everyone else is limited to their own state.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Filter by status",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "SUCCESS",
+                "FAILED",
+                "MISMATCH"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page number, from 1",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Rows per page, 1 to 100",
+            "schema": {
+              "type": "integer",
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "total": 1,
+                  "limit": 25,
+                  "items": [
+                    {
+                      "id": "66f3…",
+                      "reference": "SLR-…",
+                      "status": "SUCCESS",
+                      "amountPaidKobo": 5462000,
+                      "penaltyKobo": 902000,
+                      "convenienceFeeKobo": 50000,
+                      "paidAt": "2026-11-27T09:00:00.000Z",
+                      "fileNo": "BN/MK/0012/2004",
+                      "lga": "Makurdi",
+                      "year": 2026
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role cannot do this, or a password change is required first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/webhooks/paystack": {
+      "post": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "Paystack webhook",
+        "operationId": "post_webhooks_paystack",
+        "description": "Called by Paystack, not by apps. The `x-paystack-signature` header (HMAC-SHA512 of the raw body) is verified.\n\n**Access:** No sign-in needed.",
+        "security": [],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "event": {
+                    "type": "string"
+                  },
+                  "data": {
+                    "type": "object"
+                  }
+                }
+              },
+              "example": {
+                "event": "charge.success",
+                "data": {
+                  "reference": "SLR-…"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/webhooks/remita": {
+      "post": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "Remita notification",
+        "operationId": "post_webhooks_remita",
+        "description": "Called by Remita. The payload is not signed, so it is never trusted: it only says which payment to re-check against Remita’s own status API.\n\n**Access:** No sign-in needed.",
+        "security": [],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {}
+              },
+              "example": [
+                {
+                  "rrr": "280007123456"
+                }
+              ]
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dashboard/igr-summary": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Revenue summary",
+        "operationId": "get_dashboard_igr_summary",
+        "description": "Expected vs collected, by LGA and by month, plus the latest payments. Officers see their own LGA.\n\n**Access:** Signed in: SUPER_ADMIN, STATE_ADMIN or OFFICER.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "state_id",
+            "in": "query",
+            "required": false,
+            "description": "Required only when signed in as SUPER_ADMIN, who chooses which state to act on. Everyone else is limited to their own state.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "description": "Billing year (defaults to the current year)",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "lga_id",
+            "in": "query",
+            "required": false,
+            "description": "Only this LGA (officers are always limited to their own)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "year": 2026,
+                  "totals": {
+                    "billCount": 150,
+                    "paidCount": 93,
+                    "expectedKobo": 9840000000,
+                    "collectedKobo": 6120000000
+                  },
+                  "overdue": {
+                    "count": 41,
+                    "baseKobo": 1200000000
+                  },
+                  "byLga": [],
+                  "monthly": [],
+                  "liveFeed": []
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role cannot do this, or a password change is required first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dashboard/defaulters": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Defaulters",
+        "operationId": "get_dashboard_defaulters",
+        "description": "Unpaid bills past their due date, with today’s penalty, largest first. Use `format=csv` to download.\n\n**Access:** Signed in: SUPER_ADMIN, STATE_ADMIN or OFFICER.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "state_id",
+            "in": "query",
+            "required": false,
+            "description": "Required only when signed in as SUPER_ADMIN, who chooses which state to act on. Everyone else is limited to their own state.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "description": "Billing year (defaults to the current year)",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "lga_id",
+            "in": "query",
+            "required": false,
+            "description": "Only this LGA (officers are always limited to their own)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "description": "json or csv",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "default": "json"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page number, from 1",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Rows per page, 1 to 100",
+            "schema": {
+              "type": "integer",
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "total": 1,
+                  "limit": 25,
+                  "items": [
+                    {
+                      "billId": "66f1…",
+                      "fileNo": "BN/MK/0012/2004",
+                      "ownerName": "Ada Obi",
+                      "phone": null,
+                      "lga": "Makurdi",
+                      "year": 2026,
+                      "dueDate": "2026-03-31T22:59:59.000Z",
+                      "baseKobo": 4510000,
+                      "penaltyKobo": 902000,
+                      "totalKobo": 5412000
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role cannot do this, or a password change is required first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/settings/state": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "State settings",
+        "operationId": "get_settings_state",
+        "description": "**Access:** Signed in: SUPER_ADMIN, STATE_ADMIN or OFFICER.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "state_id",
+            "in": "query",
+            "required": false,
+            "description": "Required only when signed in as SUPER_ADMIN, who chooses which state to act on. Everyone else is limited to their own state.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "BN",
+                  "name": "Benue",
+                  "displayName": "Benue State",
+                  "isActive": true,
+                  "penaltyRatePercent": 10,
+                  "dueMonth": 3,
+                  "dueDay": 31,
+                  "feeKind": "FLAT",
+                  "feeValue": 500,
+                  "landUses": [
+                    "RESIDENTIAL",
+                    "COMMERCIAL"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role cannot do this, or a password change is required first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Update state settings",
+        "operationId": "put_settings_state",
+        "description": "Go live, due date, late penalty, convenience fee, land uses. Applies to bills and payments from now on.\n\n**Access:** Signed in: SUPER_ADMIN (the platform administrator) only.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "state_id",
+            "in": "query",
+            "required": false,
+            "description": "Required only when signed in as SUPER_ADMIN, who chooses which state to act on. Everyone else is limited to their own state.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "displayName": {
+                    "type": "string"
+                  },
+                  "isActive": {
+                    "type": "boolean"
+                  },
+                  "penaltyRatePercent": {
+                    "type": "number"
+                  },
+                  "dueMonth": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12
+                  },
+                  "dueDay": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 31
+                  },
+                  "feeKind": {
+                    "type": "string",
+                    "enum": [
+                      "FLAT",
+                      "PERCENT"
+                    ]
+                  },
+                  "feeValue": {
+                    "type": "number",
+                    "description": "FLAT: naira. PERCENT: percent of rent + penalty."
+                  },
+                  "landUses": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "example": {
+                "isActive": true,
+                "penaltyRatePercent": 10,
+                "dueMonth": 3,
+                "dueDay": 31
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "ok": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role cannot do this, or a password change is required first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/settings/rent-rates": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Rent rate card",
+        "operationId": "get_settings_rent_rates",
+        "description": "**Access:** Signed in: SUPER_ADMIN, STATE_ADMIN or OFFICER.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "state_id",
+            "in": "query",
+            "required": false,
+            "description": "Required only when signed in as SUPER_ADMIN, who chooses which state to act on. Everyone else is limited to their own state.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": [
+                  {
+                    "landUse": "RESIDENTIAL",
+                    "lgaId": null,
+                    "lga": null,
+                    "ratePerSqmNaira": 50,
+                    "minimumNaira": 20000
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role cannot do this, or a password change is required first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Replace the rent rate card",
+        "operationId": "put_settings_rent_rates",
+        "description": "Rent = plot size × rate, never below the minimum. An LGA rate overrides the state-wide rate. Applies to future imports.\n\n**Access:** Signed in: SUPER_ADMIN or STATE_ADMIN.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "state_id",
+            "in": "query",
+            "required": false,
+            "description": "Required only when signed in as SUPER_ADMIN, who chooses which state to act on. Everyone else is limited to their own state.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "rates"
+                ],
+                "properties": {
+                  "rates": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "landUse",
+                        "ratePerSqmNaira"
+                      ],
+                      "properties": {
+                        "landUse": {
+                          "type": "string"
+                        },
+                        "lgaId": {
+                          "type": "string",
+                          "description": "Omit for a state-wide rate"
+                        },
+                        "ratePerSqmNaira": {
+                          "type": "number"
+                        },
+                        "minimumNaira": {
+                          "type": "number"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "example": {
+                "rates": [
+                  {
+                    "landUse": "RESIDENTIAL",
+                    "ratePerSqmNaira": 50,
+                    "minimumNaira": 20000
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "ok": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role cannot do this, or a password change is required first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/settings/payment": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Payment settings",
+        "operationId": "get_settings_payment",
+        "description": "The account number is masked.\n\n**Access:** Signed in: SUPER_ADMIN, STATE_ADMIN or OFFICER.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "state_id",
+            "in": "query",
+            "required": false,
+            "description": "Required only when signed in as SUPER_ADMIN, who chooses which state to act on. Everyone else is limited to their own state.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "paymentProvider": "paystack",
+                  "tsaBank": "CBN",
+                  "tsaBankCode": "058",
+                  "tsaAccountMasked": "******7890",
+                  "paystackSubaccountSet": false,
+                  "available": {
+                    "paystack": true,
+                    "remita": false
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role cannot do this, or a password change is required first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Update payment settings",
+        "operationId": "put_settings_payment",
+        "description": "Changes where citizens’ money is paid. Omitted fields keep their current value.\n\n**Access:** Signed in: SUPER_ADMIN (the platform administrator) only.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "state_id",
+            "in": "query",
+            "required": false,
+            "description": "Required only when signed in as SUPER_ADMIN, who chooses which state to act on. Everyone else is limited to their own state.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "paymentProvider"
+                ],
+                "properties": {
+                  "paymentProvider": {
+                    "type": "string",
+                    "enum": [
+                      "paystack",
+                      "remita"
+                    ]
+                  },
+                  "tsaBank": {
+                    "type": "string"
+                  },
+                  "tsaBankCode": {
+                    "type": "string",
+                    "description": "3 to 6 digits"
+                  },
+                  "tsaAccount": {
+                    "type": "string",
+                    "description": "10 digits"
+                  },
+                  "paystackSubaccountCode": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "paymentProvider": "paystack",
+                "tsaBank": "CBN",
+                "tsaBankCode": "058",
+                "tsaAccount": "0123456789"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "ok": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role cannot do this, or a password change is required first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "List staff",
+        "operationId": "get_users",
+        "description": "**Access:** Signed in: SUPER_ADMIN or STATE_ADMIN.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "state_id",
+            "in": "query",
+            "required": false,
+            "description": "Required only when signed in as SUPER_ADMIN, who chooses which state to act on. Everyone else is limited to their own state.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": [
+                  {
+                    "id": "66f4…",
+                    "name": "Makurdi Officer",
+                    "email": "officer.bn@slirms.test",
+                    "role": "OFFICER",
+                    "isActive": true,
+                    "lga": "Makurdi",
+                    "mustChangePassword": true,
+                    "lastLoginAt": null
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role cannot do this, or a password change is required first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Add a staff account",
+        "operationId": "post_users",
+        "description": "The temporary password is returned once and never again; the person must replace it at first sign-in. State admins can create officers; only SUPER_ADMIN can create state admins.\n\n**Access:** Signed in: SUPER_ADMIN or STATE_ADMIN.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "state_id",
+            "in": "query",
+            "required": false,
+            "description": "Required only when signed in as SUPER_ADMIN, who chooses which state to act on. Everyone else is limited to their own state.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "email",
+                  "role"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "STATE_ADMIN",
+                      "OFFICER"
+                    ]
+                  },
+                  "lgaId": {
+                    "type": "string",
+                    "description": "Required for officers"
+                  }
+                }
+              },
+              "example": {
+                "name": "Ada Obi",
+                "email": "ada@example.org",
+                "role": "OFFICER",
+                "lgaId": "66e1a2b3c4d5e6f7a8b9c0d1"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "66f5…",
+                  "email": "ada@example.org",
+                  "temporaryPassword": "Temp-pass-8841"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role cannot do this, or a password change is required first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/{id}": {
+      "patch": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Update or deactivate a staff account",
+        "operationId": "patch_users_id",
+        "description": "Deactivating signs the person out immediately.\n\n**Access:** Signed in: SUPER_ADMIN or STATE_ADMIN.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "User id",
+            "schema": {
+              "type": "string"
+            },
+            "example": "66f4a2b3c4d5e6f7a8b9c0d1"
+          },
+          {
+            "name": "state_id",
+            "in": "query",
+            "required": false,
+            "description": "Required only when signed in as SUPER_ADMIN, who chooses which state to act on. Everyone else is limited to their own state.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "STATE_ADMIN",
+                      "OFFICER"
+                    ]
+                  },
+                  "lgaId": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "isActive": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "example": {
+                "isActive": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "ok": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role cannot do this, or a password change is required first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/{id}/reset-password": {
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Reset a password",
+        "operationId": "post_users_id_reset_password",
+        "description": "Returns a new temporary password once and signs the person out.\n\n**Access:** Signed in: SUPER_ADMIN or STATE_ADMIN.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "User id",
+            "schema": {
+              "type": "string"
+            },
+            "example": "66f4a2b3c4d5e6f7a8b9c0d1"
+          },
+          {
+            "name": "state_id",
+            "in": "query",
+            "required": false,
+            "description": "Required only when signed in as SUPER_ADMIN, who chooses which state to act on. Everyone else is limited to their own state.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "temporaryPassword": "Reset-pass-1177"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role cannot do this, or a password change is required first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/gis/sources": {
+      "get": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "List GIS connections",
+        "operationId": "get_gis_sources",
+        "description": "Stored credentials are never returned; `auth.hasSecret` says whether one exists.\n\n**Access:** Signed in: SUPER_ADMIN or STATE_ADMIN.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "state_id",
+            "in": "query",
+            "required": false,
+            "description": "Required only when signed in as SUPER_ADMIN, who chooses which state to act on. Everyone else is limited to their own state.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": [
+                  {
+                    "id": "66f6…",
+                    "name": "Benue parcels",
+                    "type": "ARCGIS",
+                    "url": "https://gis.example.org/arcgis/rest/services/Parcels/FeatureServer/0",
+                    "schedule": "NIGHTLY",
+                    "enabled": true,
+                    "flagMissing": true,
+                    "auth": {
+                      "type": "NONE",
+                      "hasSecret": false
+                    },
+                    "running": false,
+                    "lastRunAt": null,
+                    "lastStatus": null
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role cannot do this, or a password change is required first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "Connect a GIS",
+        "operationId": "post_gis_sources",
+        "description": "Run /gis/sources/test first. Do not put a token in the URL; use `auth.secret` (stored encrypted).\n\n**Access:** Signed in: SUPER_ADMIN (the platform administrator) only.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "state_id",
+            "in": "query",
+            "required": false,
+            "description": "Required only when signed in as SUPER_ADMIN, who chooses which state to act on. Everyone else is limited to their own state.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "type",
+                  "url"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "ARCGIS",
+                      "WFS",
+                      "URL"
+                    ]
+                  },
+                  "url": {
+                    "type": "string"
+                  },
+                  "options": {
+                    "type": "object",
+                    "properties": {
+                      "where": {
+                        "type": "string"
+                      },
+                      "typeName": {
+                        "type": "string"
+                      },
+                      "pageSize": {
+                        "type": "integer"
+                      }
+                    }
+                  },
+                  "auth": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "NONE",
+                          "BEARER",
+                          "BASIC",
+                          "HEADER",
+                          "ARCGIS_TOKEN"
+                        ]
+                      },
+                      "headerName": {
+                        "type": "string"
+                      },
+                      "username": {
+                        "type": "string"
+                      },
+                      "secret": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "mapping": {
+                    "type": "object",
+                    "description": "How a file’s or GIS’s columns map onto SLIRMS fields (see the upload screen). `fields` maps our field name to their column name.",
+                    "properties": {
+                      "fields": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "string"
+                        },
+                        "example": {
+                          "file_no": "PLOT_NO",
+                          "lga": "LGA_NAME",
+                          "land_use": "LANDUSE"
+                        }
+                      },
+                      "defaultLga": {
+                        "type": "string"
+                      },
+                      "defaultLandUse": {
+                        "type": "string"
+                      },
+                      "lgaAliases": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "string"
+                        }
+                      },
+                      "landUseAliases": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "string"
+                        }
+                      },
+                      "rentMode": {
+                        "type": "string",
+                        "enum": [
+                          "FILE_ELSE_CALCULATED",
+                          "FILE_ONLY",
+                          "CALCULATED_ONLY"
+                        ]
+                      },
+                      "rentUnit": {
+                        "type": "string",
+                        "enum": [
+                          "NAIRA",
+                          "KOBO"
+                        ]
+                      },
+                      "plotSizeUnit": {
+                        "type": "string",
+                        "enum": [
+                          "SQM",
+                          "HECTARES",
+                          "SQFT"
+                        ]
+                      }
+                    }
+                  },
+                  "schedule": {
+                    "type": "string",
+                    "enum": [
+                      "MANUAL",
+                      "NIGHTLY"
+                    ]
+                  },
+                  "flagMissing": {
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "example": {
+                "name": "Benue parcels",
+                "type": "ARCGIS",
+                "url": "https://gis.example.org/arcgis/rest/services/Parcels/FeatureServer/0",
+                "auth": {
+                  "type": "NONE"
+                },
+                "mapping": {
+                  "fields": {
+                    "file_no": "PLOT_NO",
+                    "lga": "LGA",
+                    "land_use": "LANDUSE"
+                  }
+                },
+                "schedule": "MANUAL"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "66f6…"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role cannot do this, or a password change is required first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/gis/sources/{id}": {
+      "put": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "Edit a GIS connection",
+        "operationId": "put_gis_sources_id",
+        "description": "Same body as creating. Leave `auth.secret` out to keep the stored credential; send `auth.clearSecret: true` to remove it.\n\n**Access:** Signed in: SUPER_ADMIN (the platform administrator) only.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Source id",
+            "schema": {
+              "type": "string"
+            },
+            "example": "66f6a2b3c4d5e6f7a8b9c0d1"
+          },
+          {
+            "name": "state_id",
+            "in": "query",
+            "required": false,
+            "description": "Required only when signed in as SUPER_ADMIN, who chooses which state to act on. Everyone else is limited to their own state.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "name": "Benue parcels",
+                "type": "ARCGIS",
+                "url": "https://gis.example.org/arcgis/rest/services/Parcels/FeatureServer/0",
+                "schedule": "NIGHTLY"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "ok": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role cannot do this, or a password change is required first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "Remove a GIS connection",
+        "operationId": "delete_gis_sources_id",
+        "description": "Existing titles are kept.\n\n**Access:** Signed in: SUPER_ADMIN (the platform administrator) only.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Source id",
+            "schema": {
+              "type": "string"
+            },
+            "example": "66f6a2b3c4d5e6f7a8b9c0d1"
+          },
+          {
+            "name": "state_id",
+            "in": "query",
+            "required": false,
+            "description": "Required only when signed in as SUPER_ADMIN, who chooses which state to act on. Everyone else is limited to their own state.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "ok": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role cannot do this, or a password change is required first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/gis/sources/test": {
+      "post": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "Test a GIS connection",
+        "operationId": "post_gis_sources_test",
+        "description": "Fetches a small sample and suggests a mapping. Nothing is saved. Pass `sourceId` to reuse a stored credential.\n\n**Access:** Signed in: SUPER_ADMIN (the platform administrator) only.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "state_id",
+            "in": "query",
+            "required": false,
+            "description": "Required only when signed in as SUPER_ADMIN, who chooses which state to act on. Everyone else is limited to their own state.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "type",
+                  "url"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "ARCGIS",
+                      "WFS",
+                      "URL"
+                    ]
+                  },
+                  "url": {
+                    "type": "string"
+                  },
+                  "options": {
+                    "type": "object"
+                  },
+                  "auth": {
+                    "type": "object"
+                  },
+                  "sourceId": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "type": "ARCGIS",
+                "url": "https://gis.example.org/arcgis/rest/services/Parcels/FeatureServer/0",
+                "auth": {
+                  "type": "NONE"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "format": "arcgis",
+                  "rowCount": 5,
+                  "headers": [
+                    "PLOT_NO",
+                    "LGA",
+                    "LANDUSE"
+                  ],
+                  "hasGeometry": true,
+                  "suggestedMapping": {
+                    "fields": {
+                      "file_no": "PLOT_NO"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role cannot do this, or a password change is required first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/gis/sources/{id}/sync": {
+      "post": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "Start a sync",
+        "operationId": "post_gis_sources_id_sync",
+        "description": "Returns 202 immediately; poll /gis/runs. Use `dry_run=true` to preview without saving. Safety checks can stop a sync that would change too much; only SUPER_ADMIN may `force`.\n\n**Access:** Signed in: SUPER_ADMIN or STATE_ADMIN.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Source id",
+            "schema": {
+              "type": "string"
+            },
+            "example": "66f6a2b3c4d5e6f7a8b9c0d1"
+          },
+          {
+            "name": "state_id",
+            "in": "query",
+            "required": false,
+            "description": "Required only when signed in as SUPER_ADMIN, who chooses which state to act on. Everyone else is limited to their own state.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "description": "true = preview only",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "default": "false"
+            }
+          },
+          {
+            "name": "force",
+            "in": "query",
+            "required": false,
+            "description": "Override safety checks (SUPER_ADMIN)",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "default": "false"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {}
+              },
+              "example": {}
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "example": {
+                  "runId": "66f7…"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role cannot do this, or a password change is required first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/gis/runs": {
+      "get": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "Recent sync runs",
+        "operationId": "get_gis_runs",
+        "description": "**Access:** Signed in: SUPER_ADMIN or STATE_ADMIN.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "state_id",
+            "in": "query",
+            "required": false,
+            "description": "Required only when signed in as SUPER_ADMIN, who chooses which state to act on. Everyone else is limited to their own state.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "source_id",
+            "in": "query",
+            "required": false,
+            "description": "Only this source",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "1 to 50",
+            "schema": {
+              "type": "integer",
+              "default": 15
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": [
+                  {
+                    "id": "66f7…",
+                    "sourceId": "66f6…",
+                    "trigger": "MANUAL",
+                    "dryRun": false,
+                    "status": "SUCCESS",
+                    "startedAt": "2026-11-27T01:00:00.000Z",
+                    "finishedAt": "2026-11-27T01:01:00.000Z",
+                    "counts": {
+                      "fetched": 120,
+                      "created": 5,
+                      "updated": 7,
+                      "unchanged": 106,
+                      "missing": 1,
+                      "rejected": 2
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role cannot do this, or a password change is required first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/gis/runs/{id}": {
+      "get": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "One sync run in detail",
+        "operationId": "get_gis_runs_id",
+        "description": "Counts, the first 100 changes (before/after) and the rows that could not be used.\n\n**Access:** Signed in: SUPER_ADMIN or STATE_ADMIN.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Run id",
+            "schema": {
+              "type": "string"
+            },
+            "example": "66f7a2b3c4d5e6f7a8b9c0d1"
+          },
+          {
+            "name": "state_id",
+            "in": "query",
+            "required": false,
+            "description": "Required only when signed in as SUPER_ADMIN, who chooses which state to act on. Everyone else is limited to their own state.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "66f7…",
+                  "status": "SUCCESS",
+                  "counts": {},
+                  "guard": null,
+                  "error": null,
+                  "changes": [
+                    {
+                      "fileNo": "BN/MK/0001/2004",
+                      "fields": [
+                        "annualRentKobo"
+                      ],
+                      "before": {
+                        "annualRentKobo": 4000000
+                      },
+                      "after": {
+                        "annualRentKobo": 4510000
+                      }
+                    }
+                  ],
+                  "errors": []
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role cannot do this, or a password change is required first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Token from `POST /auth/login`."
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "example": "Title not found"
+          },
+          "code": {
+            "type": "string",
+            "example": "PASSWORD_CHANGE_REQUIRED"
+          }
+        }
+      }
+    }
+  }
+}

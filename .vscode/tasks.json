@@ -1,0 +1,372 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "SLIRMS API: dev",
+      "detail": "Start the API with auto-reload on :4000 (docs at /docs)",
+      "type": "shell",
+      "command": "npm run dev",
+      "options": {
+        "cwd": "${workspaceFolder}/api"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": false
+      },
+      "problemMatcher": [],
+      "isBackground": true
+    },
+    {
+      "label": "SLIRMS Web: dev",
+      "detail": "Serve the website on :5173, proxying /api to :4000",
+      "type": "shell",
+      "command": "npm run dev",
+      "options": {
+        "cwd": "${workspaceFolder}/web"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": false
+      },
+      "problemMatcher": [],
+      "isBackground": true
+    },
+    {
+      "label": "SLIRMS Web: dev with mock API",
+      "detail": "Website with a stand-in API (no database needed)",
+      "type": "shell",
+      "command": "npm run dev:mock",
+      "options": {
+        "cwd": "${workspaceFolder}/web"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": false
+      },
+      "problemMatcher": [],
+      "isBackground": true
+    },
+    {
+      "label": "SLIRMS API: tests",
+      "detail": "Unit tests, integration tests (if TEST_MONGO_URI is set) and the docs check",
+      "type": "shell",
+      "command": "npm test",
+      "options": {
+        "cwd": "${workspaceFolder}/api"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "SLIRMS Web: tests",
+      "detail": "Unit tests for the website",
+      "type": "shell",
+      "command": "npm test",
+      "options": {
+        "cwd": "${workspaceFolder}/web"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "SLIRMS API: rebuild docs",
+      "detail": "Regenerate OpenAPI and Postman from api/docs/endpoints.mjs",
+      "type": "shell",
+      "command": "npm run docs:build",
+      "options": {
+        "cwd": "${workspaceFolder}/api"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "SLIRMS deploy: everything (guided)",
+      "detail": "Asks questions and does every step in order. Safe to run again.",
+      "type": "shell",
+      "command": "bash",
+      "args": [
+        "deploy/deploy.sh",
+        "all"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "SLIRMS deploy: 1 check this computer",
+      "detail": "Node, git, curl",
+      "type": "shell",
+      "command": "bash",
+      "args": [
+        "deploy/deploy.sh",
+        "check"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "SLIRMS deploy: 2 settings and secrets",
+      "detail": "Render key, names, optional Paystack/Termii/Cloudinary keys",
+      "type": "shell",
+      "command": "bash",
+      "args": [
+        "deploy/deploy.sh",
+        "config"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "SLIRMS deploy: 3 push code to GitHub",
+      "detail": "Commit and push",
+      "type": "shell",
+      "command": "bash",
+      "args": [
+        "deploy/deploy.sh",
+        "github"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "SLIRMS deploy: 4 database (Atlas)",
+      "detail": "Test the MongoDB connection string",
+      "type": "shell",
+      "command": "bash",
+      "args": [
+        "deploy/deploy.sh",
+        "database"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "SLIRMS deploy: 5 API on Render",
+      "detail": "Create or update the API and wait until it is healthy",
+      "type": "shell",
+      "command": "bash",
+      "args": [
+        "deploy/deploy.sh",
+        "api"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "SLIRMS deploy: 6 load data",
+      "detail": "Demo data, or reference data plus the first admin. ERASES the database.",
+      "type": "shell",
+      "command": "bash",
+      "args": [
+        "deploy/deploy.sh",
+        "data"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "SLIRMS deploy: 7 website on Vercel",
+      "detail": "Deploy the website",
+      "type": "shell",
+      "command": "bash",
+      "args": [
+        "deploy/deploy.sh",
+        "website"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "SLIRMS deploy: 8 connect API and website",
+      "detail": "CORS, payment return and receipt links",
+      "type": "shell",
+      "command": "bash",
+      "args": [
+        "deploy/deploy.sh",
+        "connect"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "SLIRMS deploy: 9 check the live deployment",
+      "detail": "Smoke test",
+      "type": "shell",
+      "command": "bash",
+      "args": [
+        "deploy/deploy.sh",
+        "smoke"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "SLIRMS deploy: status",
+      "detail": "What is configured and the latest deploy",
+      "type": "shell",
+      "command": "bash",
+      "args": [
+        "deploy/deploy.sh",
+        "status"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "SLIRMS deploy: redeploy after changes",
+      "detail": "Push, redeploy API and website, smoke test",
+      "type": "shell",
+      "command": "bash",
+      "args": [
+        "deploy/deploy.sh",
+        "redeploy"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "SLIRMS deploy: forget a saved setting",
+      "detail": "Clear one saved setting so it is asked again",
+      "type": "shell",
+      "command": "bash",
+      "args": [
+        "deploy/deploy.sh",
+        "forget",
+        "${input:setting}"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": true
+      },
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "setting",
+      "type": "promptString",
+      "description": "Setting to forget (for example PAYSTACK_SECRET, MONGO_URI, SITE_URL)"
+    }
+  ]
+}

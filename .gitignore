@@ -1,0 +1,9 @@
+node_modules
+dist
+.env
+.DS_Store
+deploy/.deploy.env
+deploy/.deploy.state
+.vercel
+web/.vercel
+web/config.js.local

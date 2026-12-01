@@ -1,0 +1,239 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "PLOT_NO": "BN/MK/0012/2004",
+    "OBJECTID": 101,
+    "OWNER": "Terkimbi Iorfa",
+    "LANDUSE": "Residential",
+    "AREA_SQM": 620,
+    "STATUS": "Granted",
+    "LGA_NAME": "Makurdi LGA"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       8.5391,
+       7.7322
+      ],
+      [
+       8.539399999999999,
+       7.7322
+      ],
+      [
+       8.539399999999999,
+       7.7324
+      ],
+      [
+       8.5391,
+       7.7324
+      ],
+      [
+       8.5391,
+       7.7322
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "PLOT_NO": "BN/MK/0013/2004",
+    "OBJECTID": 102,
+    "OWNER": "Grace Adamu",
+    "LANDUSE": "COMMERCIAL USE",
+    "AREA_SQM": null,
+    "STATUS": "Granted",
+    "LGA_NAME": "MAKURDI"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       8.5397,
+       7.7322
+      ],
+      [
+       8.54,
+       7.7322
+      ],
+      [
+       8.54,
+       7.7324
+      ],
+      [
+       8.5397,
+       7.7324
+      ],
+      [
+       8.5397,
+       7.7322
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "PLOT_NO": "BN/MK/0014/2005",
+    "OBJECTID": 103,
+    "OWNER": null,
+    "LANDUSE": "Indust.",
+    "AREA_SQM": 1450,
+    "STATUS": "Granted",
+    "LGA_NAME": "Makurdi"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       8.5403,
+       7.7322
+      ],
+      [
+       8.5406,
+       7.7322
+      ],
+      [
+       8.5406,
+       7.7324
+      ],
+      [
+       8.5403,
+       7.7324
+      ],
+      [
+       8.5403,
+       7.7322
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "PLOT_NO": "BN/MK/0015/2006",
+    "OBJECTID": 104,
+    "OWNER": "Danladi Garba",
+    "LANDUSE": "Farm land",
+    "AREA_SQM": 3000,
+    "STATUS": "Revoked",
+    "LGA_NAME": "Makurdi"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       8.5391,
+       7.7326999999999995
+      ],
+      [
+       8.539399999999999,
+       7.7326999999999995
+      ],
+      [
+       8.539399999999999,
+       7.7329
+      ],
+      [
+       8.5391,
+       7.7329
+      ],
+      [
+       8.5391,
+       7.7326999999999995
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "PLOT_NO": "BN/MK/0016/2007",
+    "OBJECTID": 105,
+    "OWNER": "Aisha Yusuf",
+    "LANDUSE": "Residential",
+    "AREA_SQM": 480,
+    "STATUS": "Granted",
+    "LGA_NAME": "Makurdi"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       8.5397,
+       7.7326999999999995
+      ],
+      [
+       8.54,
+       7.7326999999999995
+      ],
+      [
+       8.54,
+       7.7329
+      ],
+      [
+       8.5397,
+       7.7329
+      ],
+      [
+       8.5397,
+       7.7326999999999995
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "PLOT_NO": "BN/MK/0017/2008",
+    "OBJECTID": 106,
+    "OWNER": "Peter Ede",
+    "LANDUSE": "Mixed use",
+    "AREA_SQM": 700,
+    "STATUS": "Granted",
+    "LGA_NAME": "Makurdi"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       8.5403,
+       7.7326999999999995
+      ],
+      [
+       8.5406,
+       7.7326999999999995
+      ],
+      [
+       8.5406,
+       7.7329
+      ],
+      [
+       8.5403,
+       7.7329
+      ],
+      [
+       8.5403,
+       7.7326999999999995
+      ]
+     ]
+    ]
+   }
+  }
+ ]
+}
