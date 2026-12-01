@@ -23,6 +23,8 @@ const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 const page = await ctx.newPage();
 const problems = [];
+const fontRequests = [];
+page.on('request', (r) => { if (/fonts\.(googleapis|gstatic)\.com/.test(r.url())) fontRequests.push(r.url()); });
 page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
 page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|fonts\.g/.test(m.text())) problems.push(`console: ${m.text()}`); });
 page.on('dialog', (d) => d.accept());
@@ -36,6 +38,17 @@ try {
   await go('/');
   check('landing renders hero', /Land rent, collected openly/.test(await text('h1')));
   check('landing lists live states only', (await page.locator('#state option').allInnerTexts()).join('|') === 'Choose your state|Benue|Nasarawa');
+  const footer = page.locator('footer.footer');
+  check('footer: SLIRMS by FrankieCode Solutions', /SLIRMS by FrankieCode Solutions/.test(await footer.innerText()));
+  const footerText = await footer.innerText();
+  check('footer: all contact details', ['0802 863 8349', '0706 758 4686', 'info@frankiecode.org.ng', 'www.frankiecode.org.ng', 'Monday to Saturday', 'RC 7172739'].every((x) => footerText.includes(x)));
+  check('footer: call and email links', (await footer.locator('a[href="tel:+2348028638349"]').count()) === 1 && (await footer.locator('a[href="mailto:info@frankiecode.org.ng"]').count()) === 1);
+  const waLinks = await footer.locator('a[href^="https://wa.me/2347067584686"]').evaluateAll((els) => els.map((e) => ({ target: e.target, rel: e.rel, icon: !!e.querySelector('svg') })));
+  check('footer: WhatsApp links go to FrankieCode and open safely', waLinks.length === 2 && waLinks.every((l) => l.target === '_blank' && /noopener/.test(l.rel)) && waLinks.some((l) => l.icon));
+  check('footer: website link', (await footer.locator('a[href="https://www.frankiecode.org.ng"]').count()) >= 2);
+  check('font: Verdana is the page font', /^Verdana/.test(await page.evaluate(() => getComputedStyle(document.body).fontFamily)));
+  check('font: headings use Verdana too', /^Verdana/.test(await page.evaluate(() => getComputedStyle(document.querySelector('h1')).fontFamily)));
+  await shot('footer-desktop');
   await page.selectOption('#state', 'BN'); await page.fill('#file', 'BN/MK/0012/2004'); await shot('landing');
   await page.click('button:has-text("Find my bill")'); await page.waitForURL(/\/pay\?state=BN/);
   await page.waitForSelector('text=Title found');
@@ -176,6 +189,7 @@ try {
   fail++; console.log(`  FAIL (stopped) ${e.message.split('\n')[0]}`); await shot('failure').catch(() => {});
 }
 
+check('no requests to Google Fonts', fontRequests.length === 0, fontRequests.join(' '));
 check('no console errors or uncaught exceptions', problems.length === 0, '\n       ' + problems.slice(0, 5).join('\n       '));
 await browser.close(); web.close(); mockServer.close();
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.1
+
+### Changed
+- **The website font is Verdana** everywhere (headings, body, buttons). Google Fonts is no longer loaded, so pages make no third-party font requests. Verdana is on Windows, macOS, iOS and Android; other systems fall back to Geneva or DejaVu Sans, which have very similar letter widths.
+- **Footer on every page** (public site and staff console): "SLIRMS by FrankieCode Solutions" linked to www.frankiecode.org.ng, with all of FrankieCode's published contact details: calls, WhatsApp, email, website, business hours, and registration number (RC 7172739).
+
+### Added
+- A WhatsApp icon and a "Chat on WhatsApp" button in the footer that open a chat with FrankieCode (the message "Hello FrankieCode Solutions, I am contacting you about SLIRMS." is pre-filled).
+- `web/js/brand.js`: FrankieCode's details in one place, so changing a number or address is a one-file edit.
+- Browser-test checks for the footer content, its links, the font, and the absence of Google Fonts requests.
+
 ## 0.2.0
 
 Restructured to match the layout of [farmaslog](https://github.com/Code4Frankie/farmaslog): an `api/` and a `web/` folder, `docs/`, a changelog, Swagger and Postman.

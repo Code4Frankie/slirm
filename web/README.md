@@ -36,7 +36,8 @@ web/
 │   ├── dom.js            h() element builder
 │   ├── ui.js             Button, Card, Table, Pager, Modal, Field, Alert, ...
 │   ├── icons.js          inline SVG icons
-│   ├── layouts.js        public layout and staff console layout
+│   ├── layouts.js        public layout, staff console layout, and the footer
+│   ├── brand.js          FrankieCode's contact details (shown in the footer): edit them here
 │   ├── format.js, mapping.js, mapping-editor.js, password.js
 │   └── pages/            landing, pay, payment-callback, verify-receipt, staff/*
 ├── dev-server.mjs        static server + /api proxy (development only)
@@ -56,6 +57,10 @@ web/
 | `/staff/defaulters`, `/titles`, `/payments`, `/upload`, `/gis`, `/settings`, `/users`, `/account` | console pages |
 
 These URLs are part of the contract with the API and the payment providers (callback address, QR codes, SMS links), so keep them stable.
+
+## Look and feel
+
+The font is Verdana (`--font-sans` and `--font-display` in `css/styles.css`); no web fonts are downloaded. The footer's company name, phone, WhatsApp number, email, website and hours all come from `js/brand.js`.
 
 ## Tests
 

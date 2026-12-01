@@ -4,14 +4,38 @@ import { h, mount } from './dom.js';
 import { icon } from './icons.js';
 import { navigate } from './router.js';
 import { Select } from './ui.js';
+import { FRANKIECODE, whatsappUrl } from './brand.js';
 
 const linkClass = (on, base) => [base, on ? 'on' : ''].filter(Boolean).join(' ');
 
+const external = { target: '_blank', rel: 'noopener noreferrer' };
+
+/** Footer for every page: SLIRMS by FrankieCode Solutions, with all of FrankieCode's contact details. */
 function footer() {
-  return h('footer', { class: 'footer' }, h('div', { class: 'container' },
-    h('p', null, 'Product of ', h('span', { class: 'semi', style: { color: 'var(--ink)' } }, 'FrankieCode Solutions'), ' ',
-      h('a', { href: 'https://www.frankiecode.org.ng', target: '_blank', rel: 'noopener noreferrer' }, 'www.frankiecode.org.ng')),
-    h('p', null, `© ${new Date().getFullYear()} SLIRMS. All rights reserved.`)));
+  const f = FRANKIECODE;
+  const item = (ic, label, link) => h('li', { class: 'row gap-2 items-start' }, icon(ic, 'icon footer-icon'), h('div', null, h('span', { class: 'xs muted block' }, label), link));
+  const wa = whatsappUrl('Hello FrankieCode Solutions, I am contacting you about SLIRMS.');
+  return h('footer', { class: 'footer' },
+    h('div', { class: 'container footer-grid' },
+      h('section', { 'aria-label': 'About' },
+        h('p', { class: 'footer-title' }, h('strong', null, 'SLIRMS'), ' by ', h('a', { href: f.website, ...external }, f.name)),
+        h('p', { class: 'small muted mt-2' }, 'State Land Information & Revenue Management System. A product of ', f.legalName, '.'),
+        h('p', { class: 'small muted mt-2' }, f.about, ' ', h('em', null, f.tagline)),
+        h('a', { href: wa, ...external, class: 'wa-btn', 'aria-label': `Chat with ${f.name} on WhatsApp` }, icon('whatsapp', 'icon icon-lg'), 'Chat on WhatsApp')),
+      h('section', { 'aria-labelledby': 'footer-contact' },
+        h('h2', { class: 'footer-h', id: 'footer-contact' }, 'Get in touch'),
+        h('ul', { class: 'stack-sm' },
+          item('phone', 'Calls', h('a', { href: f.phone.href }, f.phone.label)),
+          item('whatsapp', 'WhatsApp', h('a', { href: wa, ...external, 'aria-label': `WhatsApp ${f.whatsapp.label}` }, f.whatsapp.label)),
+          item('mail', 'Email', h('a', { href: `mailto:${f.email}` }, f.email)),
+          item('globe', 'Website', h('a', { href: f.website, ...external }, f.websiteLabel)))),
+      h('section', { 'aria-labelledby': 'footer-hours' },
+        h('h2', { class: 'footer-h', id: 'footer-hours' }, 'Business hours'),
+        h('ul', { class: 'stack-sm' }, item('clock', 'Open', h('span', null, f.hours))),
+        h('p', { class: 'small muted mt-3' }, 'Urgent issue? Call or message us on WhatsApp for a faster response.'))),
+    h('div', { class: 'footer-base' }, h('div', { class: 'container' },
+      h('p', null, `© ${new Date().getFullYear()} ${f.legalName}. All rights reserved. RC ${f.rc}`),
+      h('p', null, 'SLIRMS by ', h('a', { href: f.website, ...external }, f.name), ' ', f.tagline))));
 }
 
 /** Public pages: header, content, footer. Returns { root, main }. */
