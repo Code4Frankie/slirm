@@ -176,7 +176,11 @@ try {
   await page.click('button:has-text("Sign out")'); await page.waitForURL(/staff\/login/);
   await page.fill('#email', 'super@slirms.test'); await page.fill('#pw', 'x'); await page.click('button:has-text("Sign in")'); await page.waitForURL(`${BASE}/staff`);
   await page.waitForSelector('text=Collection by LGA');
-  check('super admin: state picker lists live states', (await page.locator('select[aria-label="State"] option').allInnerTexts()).join('|') === 'Benue|Nasarawa');
+  check('super admin: picker lists every state, marking those not live', (await page.locator('select[aria-label="State"] option').allInnerTexts()).join('|') === 'Abia (not live)|Benue|Nasarawa');
+  check('super admin: starts on a live state, not the first in the list', (await page.locator('select[aria-label="State"] option:checked').innerText()) === 'Benue');
+  await page.selectOption('select[aria-label="State"]', 's-ab'); await page.waitForSelector('text=Collection by LGA');
+  check('super admin can open a state that is not live yet', /Abia/.test(await text('select[aria-label="State"] option:checked')) && (await page.locator('text=No state is available').count()) === 0);
+  await page.selectOption('select[aria-label="State"]', 's-bn');
   await nav('/staff/settings'); await page.waitForSelector('#sn');
   check('super admin can edit state settings', !(await page.locator('#sn').isDisabled()));
   await nav('/staff/gis'); await page.click('button:has-text("Connect a GIS")'); await page.fill('#gn', 'Test GIS'); await page.fill('#gu', 'https://gis.example.org/layer/0');

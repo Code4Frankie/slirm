@@ -53,7 +53,7 @@ export default function Pay({ query, navigate }) {
 
   const fillStates = getStates().then((all) => {
     const live = all.filter((s) => s.isActive);
-    stateSelect.replaceChildren(h('option', { value: '', disabled: true }, 'Choose state'), ...live.map((s) => h('option', { value: s.code }, s.name)));
+    stateSelect.replaceChildren(h('option', { value: '', disabled: true }, live.length ? 'Choose state' : 'No state is live yet'), ...live.map((s) => h('option', { value: s.code }, s.name)));
     stateSelect.value = searched.state;
     stateName = live.find((s) => s.code === searched.state)?.name ?? searched.state;
   }).catch(() => {});

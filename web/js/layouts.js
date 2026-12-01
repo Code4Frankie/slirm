@@ -65,7 +65,7 @@ const NAV = [
 
 /** The staff console: sidebar, state picker, sign-out. Returns { root, main }. `onScopeChange` re-renders the page. */
 export function staffLayout(path, onScopeChange) {
-  const { isSuper, current, active, user } = getScope();
+  const { isSuper, current, states, user } = getScope();
   const main = h('main', { class: 'staff-main' });
   const sidebar = h('aside', { class: 'sidebar' });
   const scrim = h('button', { class: 'scrim', 'aria-label': 'Close menu', hidden: true, onclick: () => setOpen(false) });
@@ -78,7 +78,7 @@ export function staffLayout(path, onScopeChange) {
       return h('a', { href: n.to, class: on ? 'on' : '', 'aria-current': on ? 'page' : undefined, onclick: () => setOpen(false) }, icon(n.icon, 'icon'), n.label);
     })));
 
-  const stateSelect = Select({ 'aria-label': 'State', class: 'w-56', value: current?.id ?? '', onchange: (e) => { auth.setScope(e.target.value); onScopeChange(); } }, active.map((s) => [s.id, s.name]));
+  const stateSelect = Select({ 'aria-label': 'State', class: 'w-56', value: current?.id ?? '', onchange: (e) => { auth.setScope(e.target.value); onScopeChange(); } }, states.map((s) => [s.id, s.isActive ? s.name : `${s.name} (not live)`]));
   const header = h('header', { class: 'staffbar' },
     h('div', { class: 'row' },
       h('button', { class: 'iconbtn hide-md-up', 'aria-label': 'Open menu', onclick: () => setOpen(true) }, icon('menu', 'icon-lg icon')),

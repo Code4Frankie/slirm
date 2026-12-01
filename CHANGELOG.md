@@ -1,5 +1,19 @@
 # Changelog
 
+Each delivered zip carries a version number (zip v1, v2, v3, ...). Package versions are the numbers in the headings below.
+
+| Zip | Release | What it is |
+|---|---|---|
+| v1 | 0.2.0 | `api/` and `web/` layout, Swagger and Postman, plain HTML/CSS/JS website |
+| v2 | 0.2.1 | Verdana font, FrankieCode footer with contact details and WhatsApp |
+| v3 | 0.2.2 | Super admin can open states that are not live yet; clearer empty dropdown |
+
+## 0.2.2
+
+### Fixed
+- **A new state could not be set up from the website.** After a real deployment (`seed --reference-only`) no state is live, and the super admin's state picker listed only live states, so there was nothing to pick and "Live for citizens" could not be switched on. The picker now lists every state, marking the ones not yet live as "(not live)", and starts on a live state when there is one. (The API already allowed this; only the website was in the way.)
+- When no state is live yet, the public state dropdown now says "No state is live yet" instead of showing an empty list.
+
 ## 0.2.1
 
 ### Changed

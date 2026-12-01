@@ -27,7 +27,7 @@ export default function Landing({ navigate }) {
 
   getStates().then((all) => {
     const live = all.filter((s) => s.isActive);
-    stateSelect.replaceChildren(h('option', { value: '', disabled: true }, 'Choose your state'), ...live.map((s) => h('option', { value: s.code }, s.name)));
+    stateSelect.replaceChildren(h('option', { value: '', disabled: true }, live.length ? 'Choose your state' : 'No state is live yet'), ...live.map((s) => h('option', { value: s.code }, s.name)));
     stateSelect.value = '';
     if (live.length) demo.replaceChildren(`Demonstration data is available for: ${live.map((s) => s.name).join(', ')}. Staff can `,
       h('a', { href: '/staff', class: 'medium', style: { color: 'var(--brand-700)', textUnderlineOffset: '2px' } }, 'sign in'), ' to see the revenue dashboard.');

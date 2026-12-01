@@ -30,7 +30,7 @@ export function handle(method, path, q, body, auth) {
   const seg = path.replace(/^\/api\/v1/, '').split('/').filter(Boolean);
   const k = `${method} /${seg.join('/')}`;
 
-  if (k === 'GET /reference/states') return ok(STATES);
+  if (k === 'GET /reference/states') return ok([...STATES].sort((a, b) => a.name.localeCompare(b.name)));
   if (/^GET \/reference\/states\/[A-Z]+\/lgas$/.test(k)) return ok(LGAS);
   if (k === 'GET /titles/search') return /BN\/MK\/0012/i.test(q.file_no ?? '') || /BNMK0012/i.test(q.file_no ?? '') ? ok({ fileNo: 'BN/MK/0012/2004', ownerName: 'A*** O***', lga: 'Makurdi', landUse: 'RESIDENTIAL' }) : err(404, 'Title not found');
   if (/^GET \/bills\//.test(k)) return ok({ fileNo: 'BN/MK/0012/2004', bills: [

@@ -146,7 +146,7 @@ If step 3 hangs on "Confirming your payment", the webhook address in step 8 is w
 
 ## Going live for a real state (for example Nasarawa)
 1. Seed with `--reference-only`, create your admin, sign in, change the password.
-2. **Settings, State settings** (pick the state at top left): name, due date, penalty, fee. Leave **Live for citizens** off for now.
+2. **Settings, State settings** (pick the state at top left; states that are not live yet show "(not live)"): name, due date, penalty, fee. Leave **Live for citizens** off for now.
 3. **Settings, Payment settings**: provider, the state's collection account number, bank and bank code (Paystack subaccount, or Remita).
 4. **Settings, Ground rent rates**, if the titles have no rent amounts.
 5. **Users**: add the state's admin and LGA officers. Hand over their temporary passwords securely.
