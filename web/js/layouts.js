@@ -85,10 +85,17 @@ export function staffLayout(path, onScopeChange) {
       isSuper ? stateSelect : h('span', { class: 'small medium muted' }, current?.name ?? '')),
     h('div', { class: 'row small' },
       h('a', { href: '/staff/account', class: 'row gap-1 muted hide-sm', style: { textDecoration: 'none' } }, icon('user'), user?.name),
-      h('button', { class: 'btn btn-outline', onclick: () => auth.signOut() }, icon('logOut'), 'Sign out')));
+      h('button', { class: 'btn btn-outline', onclick: signOut }, icon('logOut'), 'Sign out')));
 
   const root = h('div', { class: 'shell' }, h('div', { class: 'staff' }, sidebar, scrim, h('div', { class: 'main-col' }, header, main)), footer());
   return { root, main };
+}
+
+/** A deliberate sign-out starts clean: the next person to sign in is not sent back to this page. (An expired session does remember it.) */
+function signOut() {
+  history.replaceState(null, '', '/staff/login'); // so the auth listener in main.js does not remember where we were
+  auth.signOut();
+  navigate('/staff/login', { replace: true });
 }
 
 export const goLogin = (from) => navigate('/staff/login', { replace: true, state: from ? { from } : null });

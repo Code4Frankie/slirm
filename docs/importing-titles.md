@@ -2,6 +2,12 @@
 
 How titles get into SLIRMS from a file (CSV, Excel, GeoJSON, shapefile). For automatic, scheduled imports from a live GIS see [gis-sync.md](gis-sync.md).
 
+## Adding one title by hand
+
+For a title that is in neither a file nor the GIS: **Titles → Add title** (API: `POST /api/v1/titles`). It runs the same checks as an import (file number, LGA, land use, phone), calculates the rent from the rate card when you leave it blank, and refuses a file number that already exists. A title with a rent is created Active and gets this year's bill at once, so the owner can find it and pay online. With no rent and nothing to calculate it from it is saved as "Needs review" and not billed until someone sets a rent. Officers can only add titles in their own LGA. Titles added this way are marked as manually captured. A GIS sync never flags them as missing; if the GIS later contains the same file number, the sync updates the title like any other.
+
+## Importing a file
+
 Built for unknowns: we do not know in advance what format a state's GIS exports, what its columns are called,
 or whether it holds rent amounts. Import is a 3-step flow (all staff endpoints, multipart field `file`, max 30 MB / 50,000 rows):
 

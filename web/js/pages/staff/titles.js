@@ -1,6 +1,8 @@
 import { h } from '../../dom.js';
 import { api } from '../../api.js';
 import { naira, sentence } from '../../format.js';
+import { getLgas } from '../../scope.js';
+import { icon } from '../../icons.js';
 import { Alert, Badge, Button, Card, Empty, Field, Input, Notice, PageHead, Pager, Select, Table, debounce, loadInto, openModal, run } from '../../ui.js';
 
 const LAND_USES = ['RESIDENTIAL', 'COMMERCIAL', 'INDUSTRIAL', 'AGRICULTURAL', 'INSTITUTIONAL'];
@@ -44,9 +46,56 @@ function editTitle(t, onSaved) {
   });
 }
 
-export default function Titles({ query }) {
+/** Add one title by hand: for a title that is not in the GIS or a file. Calls onSaved(createdTitle). */
+function addTitle(scope, onSaved) {
+  const { current, user } = scope;
+  const ownLga = user?.role === 'OFFICER' ? user.lgaId : null; // officers can only add titles in their own LGA
+  openModal({ title: 'Add a title' }, (close) => {
+    const fileNo = Input({ id: 'nf', required: true, minlength: 3, maxlength: 60, placeholder: 'e.g. BN/MK/0012/2004', autocomplete: 'off' });
+    const owner = Input({ id: 'no', maxlength: 120, autocomplete: 'off' });
+    const phone = Input({ id: 'np', inputmode: 'tel', placeholder: '08031234567' });
+    const lga = Select({ id: 'nl', required: true, value: '', disabled: !!ownLga }, [['', 'Loading…']]);
+    const use = Select({ id: 'nu', required: true, value: '' }, [['', 'Loading…']]);
+    const plot = Input({ id: 'ns', type: 'number', min: '0', step: 'any', inputmode: 'decimal', placeholder: 'e.g. 600' });
+    const rent = Input({ id: 'nr', type: 'number', min: '0', step: 'any', inputmode: 'decimal', placeholder: 'Leave empty to calculate' });
+    const notice = Notice();
+    const save = Button({ type: 'submit' }, 'Add title');
+
+    getLgas(current.code).then((l) => {
+      lga.replaceChildren(h('option', { value: '' }, 'Choose LGA'), ...l.map((x) => h('option', { value: x.id }, x.name)));
+      lga.value = ownLga ?? '';
+    }).catch((e) => notice.error(e));
+    api('/settings/state', { staff: true }).then((st) => {
+      use.replaceChildren(h('option', { value: '' }, 'Choose land use'), ...st.landUses.map((u) => h('option', { value: u }, sentence(u))));
+      use.value = '';
+    }).catch((e) => notice.error(e));
+
+    const submit = (e) => {
+      e.preventDefault();
+      const body = { fileNo: fileNo.value.trim(), ownerName: owner.value.trim(), phone: phone.value.trim(), lgaId: lga.value, landUse: use.value };
+      if (plot.value) body.plotSizeSqm = Number(plot.value);
+      if (rent.value) body.annualRentNaira = Number(rent.value);
+      run(save, async () => { const created = await api('/titles', { staff: true, json: body }); close(); onSaved(created); }, (err) => notice.error(err));
+    };
+    return h('form', { class: 'stack-sm', onsubmit: submit },
+      Field({ label: 'File number', id: 'nf', hint: 'As written on the title document.' }, fileNo),
+      Field({ label: 'Title holder', id: 'no' }, owner),
+      h('div', { class: 'grid sm-cols-2' },
+        Field({ label: 'Phone', id: 'np', hint: 'For bill and payment SMS.' }, phone),
+        Field({ label: 'LGA', id: 'nl' }, lga)),
+      h('div', { class: 'grid sm-cols-2' },
+        Field({ label: 'Land use', id: 'nu' }, use),
+        Field({ label: 'Plot size (m²)', id: 'ns', hint: 'Needed to calculate the rent.' }, plot)),
+      Field({ label: 'Annual rent (₦)', id: 'nr', hint: 'Leave empty to work it out from the rate card. Without a rent the title is held for review and not billed.' }, rent),
+      notice,
+      h('div', { class: 'row end gap-2' }, Button({ variant: 'outline', onclick: close }, 'Cancel'), save));
+  });
+}
+
+export default function Titles({ query, scope }) {
   const f = { q: '', status: query.get('status') ?? '', page: 1 };
   const list = h('div');
+  const flash = Notice(); // result of adding a title
 
   const reload = () => loadInto(list, () => api('/titles', { staff: true, query: { q: f.q, status: f.status, page: f.page, limit: 25 } }), (d) => h('div', null,
     Table(['File no.', 'Holder', 'LGA', 'Land use', { t: 'Rent', right: true }, 'Status', { t: 'Actions', sr: true }],
@@ -65,6 +114,14 @@ export default function Titles({ query }) {
     reload();
   } }, [['', 'All statuses'], ['NEEDS_REVIEW', 'Needs review'], ['ACTIVE', 'Active'], ['REVOKED', 'Revoked'], ['INACTIVE', 'Inactive']]);
 
+  const onAdded = (t) => {
+    if (t.status === 'NEEDS_REVIEW') flash.warn(`Added ${t.fileNo}, but it is held for review (${t.reviewFlags.map((x) => flagText[x] ?? x).join(', ') || 'no rent'}). Press Edit to set a rent so it can be billed.`);
+    else flash.success(`Added ${t.fileNo} with an annual rent of ${naira(t.annualRentKobo)}.${t.billCreated ? ` This year’s bill was created, so the owner can now find it on the public site and pay online.` : ''}`);
+    f.q = t.fileNo; f.page = 1; search.value = t.fileNo; // show the new title straight away
+    reload();
+  };
+  const add = Button({ onclick: () => addTitle(scope, onAdded) }, icon('plus'), 'Add title');
+
   reload();
-  return h('div', { class: 'stack' }, PageHead('Titles', 'Titles held back for review are not billed until they have a rent.', search, status), Card('', list));
+  return h('div', { class: 'stack' }, PageHead('Titles', 'Titles held back for review are not billed until they have a rent.', search, status, add), flash, Card('', list));
 }

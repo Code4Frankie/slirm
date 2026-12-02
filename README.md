@@ -63,6 +63,7 @@ bash deploy/test/e2e.sh       # the whole deployment flow against stand-ins for 
 
 - [Architecture](docs/architecture.md): how the pieces fit, and the ideas the code is built around
 - [Using the API](docs/api.md): Swagger, Postman, conventions
+- [Going live](docs/go-live.md): admin logins, setting a state up, and what citizens need to pay
 - [Importing titles](docs/importing-titles.md) and [GIS sync](docs/gis-sync.md)
 - [Payments and receipts](docs/payments-and-receipts.md)
 - [Staff accounts and security](docs/security-and-accounts.md)

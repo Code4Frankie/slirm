@@ -66,7 +66,7 @@ All three are generated from `docs/endpoints.mjs`. Edit that file, then `npm run
 
 ## Tests
 
-- **Unit tests** (no database): `npm test`. Import formats, mapping, rent, penalties, payment signing, notifications, the sync planner and its safety layer, and the API docs (every route documented, generated files fresh).
+- **Unit tests** (no database): `npm test`. Import formats, mapping, rent, penalties, adding a title by hand, payment signing, notifications, the sync planner and its safety layer, and the API docs (every route documented, generated files fresh).
 - **Integration tests** drive the real API (supertest) against a real MongoDB: payments with the provider calls stubbed, webhooks and idempotency, tenant isolation, user management and lockout, imports, receipts and PDFs, notifications, and a full GIS sync against a mock ArcGIS server. They use throwaway databases and are skipped unless you point them at a MongoDB:
   ```bash
   TEST_MONGO_URI=mongodb://127.0.0.1:27017 npm test
@@ -77,4 +77,4 @@ Not covered by any test here, because they need real accounts: the live Paystack
 
 ## More
 
-[Importing titles](../docs/importing-titles.md) · [GIS sync](../docs/gis-sync.md) · [Payments and receipts](../docs/payments-and-receipts.md) · [Security and accounts](../docs/security-and-accounts.md) · [Notifications](../docs/notifications.md)
+[Going live](../docs/go-live.md) · [Importing titles](../docs/importing-titles.md) · [GIS sync](../docs/gis-sync.md) · [Payments and receipts](../docs/payments-and-receipts.md) · [Security and accounts](../docs/security-and-accounts.md) · [Notifications](../docs/notifications.md)

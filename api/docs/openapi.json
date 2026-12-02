@@ -860,6 +860,135 @@
             }
           }
         }
+      },
+      "post": {
+        "tags": [
+          "Titles"
+        ],
+        "summary": "Add one title by hand",
+        "operationId": "post_titles",
+        "description": "For a title that is not in the GIS or a file. It follows the same rules as an import: file number, LGA and land use are checked, phone is normalised, and rent is calculated from the rate card when you leave it out. A title with a rent is ACTIVE and gets this year’s bill at once, so the owner can find it and pay online. A title with no rent and nothing to calculate it from is saved as NEEDS_REVIEW and is not billed until someone sets a rent. 409 if the file number already exists. Officers can only add titles in their own LGA.\n\n**Access:** Signed in: SUPER_ADMIN, STATE_ADMIN or OFFICER.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "state_id",
+            "in": "query",
+            "required": false,
+            "description": "Required only when signed in as SUPER_ADMIN, who chooses which state to act on. Everyone else is limited to their own state.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "fileNo",
+                  "lgaId",
+                  "landUse"
+                ],
+                "properties": {
+                  "fileNo": {
+                    "type": "string",
+                    "description": "As written on the title document"
+                  },
+                  "ownerName": {
+                    "type": "string"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "description": "Nigerian number, e.g. 08031234567"
+                  },
+                  "lgaId": {
+                    "type": "string",
+                    "description": "24-character LGA id (from GET /reference/states/{code}/lgas)"
+                  },
+                  "landUse": {
+                    "type": "string",
+                    "description": "One of the state’s land uses, e.g. RESIDENTIAL"
+                  },
+                  "plotSizeSqm": {
+                    "type": "number",
+                    "description": "Used to calculate rent when none is given"
+                  },
+                  "annualRentNaira": {
+                    "type": "number",
+                    "description": "Leave out to calculate from the rate card"
+                  }
+                }
+              },
+              "example": {
+                "fileNo": "BN/MK/0012/2004",
+                "ownerName": "Ada Obi",
+                "phone": "08031234567",
+                "lgaId": "66e1a2b3c4d5e6f7a8b9c0d1",
+                "landUse": "RESIDENTIAL",
+                "plotSizeSqm": 600
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "66f2…",
+                  "fileNo": "BN/MK/0012/2004",
+                  "ownerName": "Ada Obi",
+                  "phone": "08031234567",
+                  "lga": "Makurdi",
+                  "landUse": "RESIDENTIAL",
+                  "plotSizeSqm": 600,
+                  "annualRentKobo": 2400000,
+                  "rentSource": "CALCULATED",
+                  "status": "ACTIVE",
+                  "reviewFlags": [],
+                  "billCreated": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input. `error` says what to fix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role cannot do this, or a password change is required first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/titles/{id}": {

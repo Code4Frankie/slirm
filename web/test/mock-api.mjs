@@ -43,7 +43,7 @@ export function handle(method, path, q, body, auth) {
   if (k === 'POST /auth/login') { const u = USERS[String(body?.email).toLowerCase()]; return u ? ok({ token: 'mock-token', user: { id: u.id, name: u.name, email: u.email, role: u.role, lgaId: u.lgaId ?? null, mustChangePassword: !!u.mustChangePassword } }) : err(401, 'Invalid credentials'); }
   if (!staff()) return err(401, 'Unauthenticated');
   const email = Object.values(USERS).find((u) => u.id === (globalThis.__who ?? 'u1'))?.email;
-  if (k === 'GET /auth/me') { const u = USERS[email]; return ok({ user: { id: u.id, name: u.name, email: u.email, role: u.role, mustChangePassword: !!u.mustChangePassword }, state: u.state ? { id: u.state.id, code: u.state.code, name: u.state.name } : null }); }
+  if (k === 'GET /auth/me') { const u = USERS[email]; return ok({ user: { id: u.id, name: u.name, email: u.email, role: u.role, lgaId: u.lgaId ?? null, mustChangePassword: !!u.mustChangePassword }, state: u.state ? { id: u.state.id, code: u.state.code, name: u.state.name } : null }); }
   if (k === 'POST /auth/change-password') return body.newPassword === 'River-stone-482' ? ok({ token: 'mock-token' }) : err(400, 'That password is too common.');
 
   if (k === 'GET /dashboard/igr-summary') return ok({ year: +q.year, totals: { billCount: 150, paidCount: 93, expectedKobo: 9_840_000_000, collectedKobo: 6_120_000_000 }, overdue: { count: 41, baseKobo: 1_200_000_000 },
@@ -51,6 +51,14 @@ export function handle(method, path, q, body, auth) {
     monthly: Array.from({ length: 12 }, (_, i) => ({ month: i + 1, collectedKobo: [0, 120, 900, 1500, 800, 300, 200, 150, 100, 90, 80, 0][i] * 100_000_00, payments: i })), liveFeed: [{ _id: 'p1', reference: 'R1', amountPaidKobo: 5_462_000, paidAt: '2026-11-27T09:00:00Z' }] });
   if (k === 'GET /dashboard/defaulters') return ok({ total: 1, limit: 25, items: [{ billId: 'b1', fileNo: 'BN/MK/0012/2004', ownerName: 'Ada Obi', phone: null, lga: 'Makurdi', year: 2026, dueDate: '2026-03-31T22:59:59Z', baseKobo: 4_510_000, penaltyKobo: 902_000, totalKobo: 5_412_000 }] });
   if (k === 'GET /titles') { const page = +(q.page ?? 1), limit = +(q.limit ?? 25); const f = titles.filter((t) => (!q.status || t.status === q.status) && (!q.q || (t.fileNo + t.ownerName).toLowerCase().includes(q.q.toLowerCase()))); return ok({ total: f.length, limit, items: f.slice((page - 1) * limit, page * limit) }); }
+  if (k === 'POST /titles') {
+    globalThis.__lastTitle = body;
+    if (/0001/.test(body.fileNo)) return err(409, `A title with file number ${body.fileNo} already exists in this state.`);
+    const rent = body.annualRentNaira ? body.annualRentNaira * 100 : body.plotSizeSqm ? Math.max(500_000, body.plotSizeSqm * 4_000) : 0;
+    titles.unshift({ id: 'tnew' + titles.length, fileNo: body.fileNo, ownerName: body.ownerName, phone: body.phone || null, lga: 'Makurdi', landUse: body.landUse, plotSizeSqm: body.plotSizeSqm ?? null, annualRentKobo: rent, rentSource: 'MANUAL', status: rent ? 'ACTIVE' : 'NEEDS_REVIEW', reviewFlags: rent ? [] : ['NO_RENT'], source: 'MANUAL' });
+    return ok({ id: 'tnew', fileNo: body.fileNo, ownerName: body.ownerName, phone: body.phone || null, lga: 'Makurdi', landUse: body.landUse, plotSizeSqm: body.plotSizeSqm ?? null, annualRentKobo: rent,
+      rentSource: body.annualRentNaira ? 'MANUAL' : rent ? 'CALCULATED' : null, status: rent ? 'ACTIVE' : 'NEEDS_REVIEW', reviewFlags: rent ? [] : ['NO_RENT', 'NO_AREA'], billCreated: !!rent }, 201);
+  }
   if (/^PATCH \/titles\//.test(k)) { globalThis.__lastPatch = body; return ok({ ok: true }); }
   if (k === 'POST /titles/import/inspect') return ok({ format: 'csv', rowCount: 3, headers: ['PLOT_NO', 'OWNER', 'LGA_NAME', 'LANDUSE'], hasGeometry: false, sample: [{ PLOT_NO: 'BN/MK/9001/2020', OWNER: 'A', LGA_NAME: 'Makurdi', LANDUSE: 'Residential' }], suggestedMapping: { fields: { file_no: 'PLOT_NO', owner_name: 'OWNER', lga: 'LGA_NAME', land_use: 'LANDUSE' } }, stateLgas: ['Makurdi', 'Gboko'], stateLandUses: ['RESIDENTIAL', 'COMMERCIAL'], rentRatesConfigured: 0, savedMappings: [] });
   if (k === 'GET /titles/import-mappings') return ok([{ name: 'Benue GIS export', config: { fields: { file_no: 'PLOT_NO', lga: 'LGA_NAME', land_use: 'LANDUSE' } } }]);

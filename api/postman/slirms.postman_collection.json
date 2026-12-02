@@ -514,6 +514,49 @@
           "response": []
         },
         {
+          "name": "Add one title by hand",
+          "request": {
+            "method": "POST",
+            "description": "For a title that is not in the GIS or a file. It follows the same rules as an import: file number, LGA and land use are checked, phone is normalised, and rent is calculated from the rate card when you leave it out. A title with a rent is ACTIVE and gets this year’s bill at once, so the owner can find it and pay online. A title with no rent and nothing to calculate it from is saved as NEEDS_REVIEW and is not billed until someone sets a rent. 409 if the file number already exists. Officers can only add titles in their own LGA.\n\nAccess: Signed in: SUPER_ADMIN, STATE_ADMIN or OFFICER.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/titles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "titles"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "state_id",
+                  "value": "{{stateId}}",
+                  "description": "SUPER_ADMIN only: which state to act on",
+                  "disabled": true
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileNo\": \"BN/MK/0012/2004\",\n  \"ownerName\": \"Ada Obi\",\n  \"phone\": \"08031234567\",\n  \"lgaId\": \"66e1a2b3c4d5e6f7a8b9c0d1\",\n  \"landUse\": \"RESIDENTIAL\",\n  \"plotSizeSqm\": 600\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
           "name": "Fix a title",
           "request": {
             "method": "PATCH",

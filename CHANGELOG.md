@@ -7,6 +7,17 @@ Each delivered zip carries a version number (zip v1, v2, v3, ...). Package versi
 | v1 | 0.2.0 | `api/` and `web/` layout, Swagger and Postman, plain HTML/CSS/JS website |
 | v2 | 0.2.1 | Verdana font, FrankieCode footer with contact details and WhatsApp |
 | v3 | 0.2.2 | Super admin can open states that are not live yet; clearer empty dropdown |
+| v4 | 0.2.3 | Add a title by hand; go-live guide; sign-out starts clean |
+
+## 0.2.3
+
+### Added
+- **Add a title by hand** (Titles page, "Add title"; `POST /api/v1/titles`). Any staff role can use it; officers only in their own LGA. It follows the same rules as an import, calculates rent from the rate card when none is typed, refuses a duplicate file number, and gives a billable title this year's bill immediately so the owner can pay online. A title with no rent is held for review and the form says why. Hand-added titles are marked `MANUAL`; a GIS sync never flags them as missing, but will update one if the GIS later contains the same file number.
+- `docs/go-live.md`: the steps to get the first admin login, create the other logins, set a state up, capture land, and what citizens need before they can pay, with a troubleshooting table.
+- Unit tests for the single-title rules (`api/src/services/manualTitle.test.ts`) and browser tests for the form and for officers being locked to their own LGA.
+
+### Fixed
+- Clicking **Sign out** no longer sends the next person who signs in back to the previous person's page (an officer signing in after an admin landed on an admin-only page and saw an error). An expired session still returns you to where you were.
 
 ## 0.2.2
 

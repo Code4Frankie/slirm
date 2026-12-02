@@ -17,7 +17,7 @@ export interface CleanTitle {
   landUse: string;
   plotSizeSqm?: number;
   annualRentKobo: number;
-  rentSource?: 'FILE' | 'CALCULATED';
+  rentSource?: 'FILE' | 'CALCULATED' | 'MANUAL';
   status: 'ACTIVE' | 'INACTIVE' | 'REVOKED' | 'NEEDS_REVIEW';
   reviewFlags: string[];
   location?: { lat: number; lng: number };
@@ -83,7 +83,7 @@ export interface PrepareContext {
   allowedLandUses: string[];
   restrictLgaId?: string; // OFFICERs may only upload for their own LGA
   rentRates: RentRate[];
-  source: 'UPLOAD' | 'GIS';
+  source: 'UPLOAD' | 'GIS' | 'MANUAL';
 }
 export interface UnmappedValue { value: string; rows: number }
 
@@ -195,6 +195,43 @@ export function prepareTitles(rows: SourceRow[], mapping: ImportMappingConfig, c
   };
 }
 
+// ---------- one title typed in by hand (pure: no DB) ----------
+export interface ManualTitleInput {
+  fileNo: string;
+  ownerName?: string;
+  phone?: string;
+  lgaId: string;
+  landUse: string;
+  plotSizeSqm?: number;
+  annualRentNaira?: number;
+}
+
+/**
+ * Checks and completes one title from the add-a-title form. It runs the same rules as an uploaded file
+ * (file number, LGA, land use, phone, rent from the rate card, review flags), so the two can never disagree.
+ */
+export function prepareSingleTitle(input: ManualTitleInput, ctx: PrepareContext): { title: CleanTitle } | { error: string } {
+  const lgaText = [...ctx.lgaByKey].find(([, id]) => id === input.lgaId)?.[0];
+  if (!lgaText) return { error: 'Choose an LGA of this state.' };
+  if (ctx.restrictLgaId && input.lgaId !== ctx.restrictLgaId) return { error: 'You can only add titles in your own LGA.' };
+  if (input.phone && !normalizePhone(input.phone)) return { error: 'Phone must be a valid Nigerian number.' };
+
+  const mapping: ImportMappingConfig = {
+    fields: { file_no: 'FILE_NO', owner_name: 'OWNER', phone: 'PHONE', lga: 'LGA', land_use: 'LAND_USE', plot_size: 'PLOT', annual_rent: 'RENT' },
+    rentMode: 'FILE_ELSE_CALCULATED', rentUnit: 'NAIRA', plotSizeUnit: 'SQM',
+  };
+  const data: Record<string, string> = {
+    FILE_NO: input.fileNo, OWNER: input.ownerName ?? '', PHONE: input.phone ?? '', LGA: lgaText, LAND_USE: input.landUse,
+    PLOT: input.plotSizeSqm !== undefined ? String(input.plotSizeSqm) : '',
+    RENT: input.annualRentNaira !== undefined ? input.annualRentNaira.toFixed(2) : '',
+  };
+  const prepared = prepareTitles([{ rowNumber: 1, data }], mapping, ctx);
+  if (prepared.errors.length) return { error: prepared.errors[0].message.replace(/^./, (c) => c.toUpperCase()) + '.' };
+  const title = prepared.valid[0];
+  if (title.rentSource === 'FILE') title.rentSource = 'MANUAL'; // the person typed it in, it did not come from a file
+  return { title };
+}
+
 // ---------- persistence ----------
 const chunk = <T,>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 
@@ -203,7 +240,7 @@ export async function persistTitles(args: {
   valid: CleanTitle[];
   onDuplicate: 'skip' | 'update';
   dryRun: boolean;
-  source: 'UPLOAD' | 'GIS';
+  source: 'UPLOAD' | 'GIS' | 'MANUAL';
 }) {
   const stateId = new Types.ObjectId(args.stateId);
   const existing = new Set<string>();

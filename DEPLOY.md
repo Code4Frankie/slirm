@@ -172,3 +172,5 @@ Before sending real owners any SMS, confirm with the state the lawful basis for 
 | No SMS | `TERMII_KEY` empty, sender ID not approved, or the owner has no phone number on file |
 | Sign-in says "Too many failed attempts" | the account is locked for 15 minutes |
 | `seed` says it refuses | it is protecting a remote database: read its message (`--wipe-remote`, `SEED_PASSWORD`) |
+
+After the deployment is up, [docs/go-live.md](docs/go-live.md) walks through creating the admin logins, setting a state up and getting citizens paying.

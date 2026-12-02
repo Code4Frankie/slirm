@@ -12,7 +12,7 @@ import { Title } from '../models/Title';
 import { ImportMappingConfig, mappingProblem, mappingSchema, suggestMapping } from '../services/importMapping';
 import { readSource, SourceTable } from '../services/importReader';
 import { stateContext } from '../services/stateContext';
-import { lgaKey, normalizePhone, persistTitles, prepareTitles } from '../services/titleImport.service';
+import { lgaKey, normalizePhone, persistTitles, prepareSingleTitle, prepareTitles } from '../services/titleImport.service';
 import { dueDateFor } from '../utils/penalty';
 import { fileNoKey } from '../utils/fileNo';
 import { maskName } from '../utils/mask';
@@ -221,6 +221,62 @@ router.get(
 );
 
 // Fix a title (typically one held back as NEEDS_REVIEW): set the rent, owner, phone, land use or status.
+// Add one title by hand (for a title that is not in the GIS or a file). Same rules as an import, see prepareSingleTitle.
+// A billable title gets this year's bill straight away, so the owner can find it and pay online at once.
+const createSchema = z.object({
+  fileNo: z.string().trim().min(1, 'Enter the file number').max(60),
+  ownerName: z.string().trim().max(120).default(''),
+  phone: z.string().trim().max(20).default(''),
+  lgaId: z.string().regex(/^[a-f0-9]{24}$/, 'Choose an LGA'),
+  landUse: z.string().trim().min(1, 'Choose a land use'),
+  plotSizeSqm: z.number().positive().max(1_000_000_000).optional(),
+  annualRentNaira: z.number().positive().max(1_000_000_000_000).optional(),
+});
+
+router.post(
+  '/',
+  ...staff,
+  authTenant,
+  asyncHandler(async (req, res) => {
+    const body = createSchema.parse(req.body);
+    if (req.user?.role === 'OFFICER' && body.lgaId !== req.user.lgaId) throw new AppError(403, 'Not your LGA');
+    const ctx = await stateContext(req.stateId!);
+    const prepared = prepareSingleTitle(body, {
+      lgaByKey: ctx.lgaByKey,
+      allowedLandUses: (ctx.state.config as any)?.landUses ?? [],
+      rentRates: ctx.rentRates,
+      source: 'MANUAL',
+    });
+    if ('error' in prepared) throw new AppError(400, prepared.error);
+    const t = prepared.title;
+
+    const counts = await persistTitles({ stateId: req.stateId!, valid: [t], onDuplicate: 'skip', dryRun: false, source: 'MANUAL' });
+    if (counts.inserted !== 1) throw new AppError(409, `A title with file number ${t.fileNo} already exists in this state.`);
+    const saved = await Title.findOne({ stateId: req.stateId, fileNoKey: t.fileNoKey }).populate('lgaId', 'name').lean();
+    if (!saved) throw new AppError(500, 'The title was saved but could not be read back');
+
+    let billCreated = false;
+    if (saved.status === 'ACTIVE') {
+      const year = new Date().getUTCFullYear();
+      const r = await Bill.updateOne(
+        { titleId: saved._id, year },
+        { $setOnInsert: { stateId: saved.stateId, lgaId: (saved.lgaId as any)._id, baseAmountKobo: saved.annualRentKobo, dueDate: dueDateFor(year, (ctx.state.config as any) ?? { dueMonth: 3, dueDay: 31 }), status: 'UNPAID' } },
+        { upsert: true },
+      );
+      billCreated = r.upsertedCount > 0;
+    }
+    await AuditLog.create({
+      stateId: req.stateId, userId: req.user!.id, action: 'TITLE_CREATED', entity: 'Title', entityId: String(saved._id),
+      meta: { fileNo: saved.fileNo, status: saved.status, rentSource: saved.rentSource, billCreated },
+    });
+    res.status(201).json({
+      id: saved._id, fileNo: saved.fileNo, ownerName: saved.ownerName, phone: saved.phone ?? null, lga: (saved.lgaId as any)?.name, landUse: saved.landUse,
+      plotSizeSqm: saved.plotSizeSqm ?? null, annualRentKobo: saved.annualRentKobo, rentSource: saved.rentSource ?? null, status: saved.status,
+      reviewFlags: saved.reviewFlags, billCreated,
+    });
+  }),
+);
+
 const patchSchema = z.object({
   annualRentNaira: z.number().positive().max(1_000_000_000).optional(),
   ownerName: z.string().trim().min(2).max(120).optional(),

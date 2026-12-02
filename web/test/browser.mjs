@@ -106,6 +106,26 @@ try {
   await page.selectOption('select[aria-label="Status"]', ''); await page.fill('input[aria-label^="Search"]', 'Owner 7'); await page.waitForSelector('text=Showing 1 to 1 of 1');
   check('titles search', /Owner 7/.test(await text('main')));
 
+  console.log('== add a title by hand');
+  await page.selectOption('select[aria-label="Status"]', ''); await page.fill('input[aria-label^="Search"]', '');
+  await page.click('button:has-text("Add title")'); await page.waitForSelector('[role=dialog]');
+  await page.waitForFunction(() => document.querySelectorAll('#nl option').length > 1 && document.querySelectorAll('#nu option').length > 1);
+  check('add title: LGA and land use come from the state', (await page.locator('#nl option').allInnerTexts()).join('|') === 'Choose LGA|Makurdi|Gboko' && (await page.locator('#nu option').allInnerTexts()).join('|') === 'Choose land use|Residential|Commercial');
+  await shot('add-title');
+  await page.fill('#nf', 'BN/MK/7777/2026'); await page.fill('#no', 'Ada Obi'); await page.fill('#np', '08031234567'); await page.selectOption('#nl', 'l-mk'); await page.selectOption('#nu', 'RESIDENTIAL'); await page.fill('#ns', '600');
+  await page.click('[role=dialog] button:has-text("Add title")'); await page.waitForSelector('[role=dialog]', { state: 'detached' });
+  await page.waitForSelector('text=Added BN/MK/7777/2026');
+  check('add title: rent calculated from the plot size and a bill created', /₦24,000/.test(await text('main')) && /bill was created/.test(await text('main')) && /owner can now find it/.test(await text('main')));
+  check('add title: the new title is shown in the list', /BN\/MK\/7777\/2026/.test(await text('table')));
+  await page.click('button:has-text("Add title")'); await page.waitForFunction(() => document.querySelectorAll('#nl option').length > 1 && document.querySelectorAll('#nu option').length > 1);
+  await page.fill('#nf', 'BN/MK/0001/2004'); await page.selectOption('#nl', 'l-mk'); await page.selectOption('#nu', 'COMMERCIAL'); await page.fill('#nr', '90000');
+  await page.click('[role=dialog] button:has-text("Add title")'); await page.waitForSelector('[role=dialog] .alert.error');
+  check('add title: a duplicate file number is explained and the form stays open', /already exists/.test(await text('[role=dialog]')));
+  await page.fill('#nf', 'BN/MK/8888/2026'); await page.fill('#nr', ''); await page.fill('#ns', '');
+  await page.click('[role=dialog] button:has-text("Add title")'); await page.waitForSelector('[role=dialog]', { state: 'detached' });
+  await page.waitForSelector('text=held for review');
+  check('add title: no rent and no plot size is held for review, with the reason', /No rent set/.test(await text('main')) && /Press Edit/.test(await text('main')));
+
   console.log('== payments, upload');
   await nav('/staff/payments'); await page.waitForSelector('text=Mismatch');
   check('payments list', /SLR-REF-0001/.test(await text('main')));
@@ -157,11 +177,12 @@ try {
   check('account: mismatch disables the button', await page.locator('button:has-text("Change password")').isDisabled());
   await page.setViewportSize({ width: 390, height: 800 });
   await page.click('button[aria-label="Open menu"]'); check('mobile: sidebar opens', await page.locator('.sidebar.open').count() === 1); await shot('mobile-menu');
-  await page.click('button[aria-label="Close menu"]');
+  await page.click('button[aria-label="Close menu"]', { position: { x: 340, y: 300 } }); // the strip beside the sidebar, where a thumb would tap
+  check('mobile: tapping outside the sidebar closes it', (await page.locator('.sidebar.open').count()) === 0);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.click('button:has-text("Sign out")'); await page.waitForURL(/staff\/login/);
   check('sign out returns to sign-in', true);
-  await page.fill('#email', 'admin.bn@slirms.test'); await page.fill('#pw', 'x'); await page.click('button:has-text("Sign in")'); await page.waitForURL(/\/staff\/account/);
+  await page.fill('#email', 'admin.bn@slirms.test'); await page.fill('#pw', 'x'); await page.click('button:has-text("Sign in")'); await page.waitForURL(`${BASE}/staff`);
   await page.click('button:has-text("Sign out")');
   await page.fill('#email', 'nobody@x.test'); await page.fill('#pw', 'x'); await page.click('button:has-text("Sign in")'); await page.waitForSelector('text=Invalid credentials');
   check('sign-in: wrong credentials explained', true);
@@ -189,8 +210,17 @@ try {
   await shot('gis-editor');
   await page.click('button:has-text("Save connection")'); await page.waitForSelector('[role=dialog]', { state: 'detached' }); await page.waitForSelector('text=Test GIS');
   check('gis: connection saved and listed', true);
+
+  console.log('== officer is limited to their own LGA');
+  await page.click('button:has-text("Sign out")'); await page.waitForURL(/staff\/login/);
+  await page.fill('#email', 'officer.bn@slirms.test'); await page.fill('#pw', 'x'); await page.click('button:has-text("Sign in")'); await page.waitForURL(`${BASE}/staff`);
+  check('sign out starts clean: the next person lands on the dashboard, not the previous page', page.url() === `${BASE}/staff`);
+  await nav('/staff/titles'); await page.waitForSelector('text=Showing');
+  await page.click('button:has-text("Add title")'); await page.waitForFunction(() => document.querySelectorAll('#nl option').length > 1);
+  check('officer: the LGA is preselected and cannot be changed', (await page.locator('#nl').inputValue()) === 'l-mk' && await page.locator('#nl').isDisabled());
+  await page.keyboard.press('Escape');
 } catch (e) {
-  fail++; console.log(`  FAIL (stopped) ${e.message.split('\n')[0]}`); await shot('failure').catch(() => {});
+  fail++; console.log(`  FAIL (stopped) ${e.message.split('\n').slice(0, 6).join(' | ')}`); await shot('failure').catch(() => {});
 }
 
 check('no requests to Google Fonts', fontRequests.length === 0, fontRequests.join(' '));
